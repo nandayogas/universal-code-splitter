@@ -55,7 +55,9 @@ function pasteMap(text, lang) {
 
 async function readUploads(list) {
   const m = new Map();
+  const skipped = [];
   let total = 0;
+  const isBinary = (u8) => u8.subarray(0, 8192).includes(0);
   for (const f of list) {
     total += f.size;
     if (total > MAX_BYTES) throw new Error('Total unggahan melebihi 2 MB.');
@@ -63,18 +65,24 @@ async function readUploads(list) {
     if (/\.zip$/i.test(f.name)) {
       const { entries } = await readZip(buf);
       for (const [zp, data] of entries) {
-        if (data.subarray(0, 8192).includes(0)) throw new Error(zp + ' tampak seperti file biner, dilewati.');
         if (m.has(zp)) throw new Error('Path duplikat: ' + zp);
+        if (isBinary(data)) {
+          skipped.push(zp + ': berkas biner (gambar, font, dan sejenisnya), tidak dibaca.');
+          continue;
+        }
         m.set(zp, new TextDecoder().decode(data));
       }
       continue;
     }
-    if (buf.subarray(0, 8192).includes(0)) throw new Error(f.name + ' tampak seperti file biner, dilewati.');
     const p = (f.webkitRelativePath || f.name).replace(/\\/g, '/');
     if (m.has(p)) throw new Error('Path duplikat: ' + p);
+    if (isBinary(buf)) {
+      skipped.push(p + ': berkas biner, tidak dibaca.');
+      continue;
+    }
     m.set(p, new TextDecoder().decode(buf));
   }
-  return m;
+  return { map: m, skipped };
 }
 
 function download(bytes, name, type) {
@@ -150,13 +158,15 @@ export default function Home() {
 
   async function analyze() {
     try {
-      const origMap = uploads.length ? await readUploads(uploads) : pasteMap(src, lang);
+      const { map: origMap, skipped } = uploads.length
+        ? await readUploads(uploads)
+        : { map: pasteMap(src, lang), skipped: [] };
       if (!origMap.size) throw new Error('Belum ada kode. Tempel kode atau pilih file.');
       const sp = splitProject(origMap);
       const r = {
         origMap,
         mode: sp.mode,
-        notes: sp.notes,
+        notes: [...sp.notes, ...skipped],
         files: sp.files,
         snapshot: new Map(sp.files),
         integrity: checkIntegrity(origMap, sp.files, sp.mode),
