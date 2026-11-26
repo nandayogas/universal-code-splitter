@@ -14,6 +14,10 @@ import {
 } from '../lib/splitter.js';
 import { buildZip } from '../lib/zip.js';
 import { readZip } from '../lib/unzip.js';
+import TopNav from './components/TopNav.js';
+import CodeEditor from './components/CodeEditor.js';
+import Explorer from './components/Explorer.js';
+import ProjectCards from './components/ProjectCards.js';
 
 const enc = new TextEncoder();
 
@@ -110,43 +114,85 @@ async function api(path, opts = {}) {
   return d;
 }
 
+const GH_MESSAGES = {
+  connected: 'GitHub berhasil terhubung.',
+  denied: 'Otorisasi GitHub dibatalkan.',
+  bad_state: 'Sesi otorisasi tidak valid. Coba hubungkan ulang.',
+  login_required: 'Masuk ke aplikasi dulu, lalu hubungkan GitHub.',
+  not_configured: 'GitHub belum diatur di server.',
+  exchange_failed: 'Pertukaran token GitHub gagal. Periksa Client ID dan Client Secret.',
+  profile_failed: 'Gagal membaca profil GitHub.',
+  error: 'Terjadi kesalahan saat menghubungkan GitHub.',
+};
+
+const VIEWPORTS = {
+  desktop: { label: 'Desktop', width: '100%' },
+  tablet: { label: 'Tablet', width: '768px' },
+  mobile: { label: 'Mobile', width: '390px' },
+};
+
 export default function Home() {
   const [src, setSrc] = useState('');
   const [lang, setLang] = useState('');
   const [uploads, setUploads] = useState([]);
+  const [dragOver, setDragOver] = useState(false);
   const [result, setResult] = useState(null);
   const [active, setActive] = useState(null);
+  const [openTabs, setOpenTabs] = useState([]);
   const [draft, setDraft] = useState('');
   const [tab, setTab] = useState('analysis');
+  const [viewport, setViewport] = useState('desktop');
+  const [previewKey, setPreviewKey] = useState(0);
   const [msg, setMsg] = useState({ text: '', error: false });
+  const [logs, setLogs] = useState([]);
   const fileRef = useRef(null);
+  const zipRef = useRef(null);
 
-  // Akun dan proyek
+  // Status server, akun, dan proyek
+  const [online, setOnline] = useState(null);
   const [user, setUser] = useState(null);
+  const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState('login');
+  const [authErr, setAuthErr] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [projects, setProjects] = useState([]);
+  const [gh, setGh] = useState({ configured: null, connected: false, login: null });
 
   const validation = useMemo(() => (result ? validateProject(result) : []), [result]);
   const preview = useMemo(() => (result ? buildPreview(result.files) : null), [result]);
+  const detected = useMemo(() => (src.trim() ? detectLanguage('', src) : ''), [src]);
 
   useEffect(() => {
     (async () => {
       try {
-        const d = await api('/api/auth/me');
+        const r = await fetch('/api/auth/me');
+        setOnline(r.ok);
+        const d = await r.json().catch(() => ({}));
         if (d.user) {
           setUser(d.user);
           loadList();
+          loadGh();
         }
       } catch {
-        /* abaikan: mode tamu */
+        setOnline(false);
       }
     })();
+
+    // Hasil dari /api/github/callback dikembalikan sebagai ?github=...
+    const param = new URLSearchParams(window.location.search).get('github');
+    if (param) {
+      say(GH_MESSAGES[param] || 'Status GitHub: ' + param, param !== 'connected');
+      window.history.replaceState(null, '', window.location.pathname);
+    }
   }, []);
 
   function say(text, error = false) {
     setMsg({ text, error });
+    if (text) {
+      const t = new Date().toLocaleTimeString('id-ID', { hour12: false });
+      setLogs((l) => [...l.slice(-199), { t, text, error }]);
+    }
   }
 
   // Gabungkan isi editor yang belum disimpan ke salinan file.
@@ -154,6 +200,11 @@ export default function Home() {
     const m = new Map(result.files);
     if (active !== null && draft !== m.get(active)) m.set(active, draft);
     return m;
+  }
+
+  function sizeOf(p) {
+    if (!result) return '';
+    return fmtSize(enc.encode(result.files.get(p) ?? '').length);
   }
 
   async function analyze() {
@@ -177,20 +228,45 @@ export default function Home() {
       const first = sp.files.has('index.html') ? 'index.html' : [...sp.files.keys()][0];
       setResult(r);
       setActive(first);
+      setOpenTabs([first]);
       setDraft(sp.files.get(first));
       setTab('analysis');
       say(`Selesai: ${sp.files.size} file, mode ${sp.mode}.`);
+      scrollToWorkspace();
     } catch (e) {
       say(e.message, true);
     }
   }
 
-  function openFile(p) {
+  function scrollToWorkspace() {
+    setTimeout(() => document.getElementById('hasil')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+  }
+
+  // Pindah ke file lain dan simpan dulu isi editor yang sedang aktif.
+  function switchTo(p) {
     if (!result) return;
     const files = currentFiles();
     if (files.get(active) !== result.files.get(active)) setResult({ ...result, files });
     setActive(p);
     setDraft(files.get(p));
+  }
+
+  function openFile(p) {
+    if (!result) return;
+    setOpenTabs((t) => (t.includes(p) ? t : [...t, p]));
+    switchTo(p);
+  }
+
+  function closeTab(p) {
+    const rest = openTabs.filter((x) => x !== p);
+    setOpenTabs(rest);
+    if (p !== active) return;
+    if (rest.length) {
+      switchTo(rest[rest.length - 1]);
+    } else {
+      setActive(null);
+      setDraft('');
+    }
   }
 
   function saveFile() {
@@ -211,13 +287,27 @@ export default function Home() {
     say('Dikembalikan: ' + active);
   }
 
-  function reset() {
+  function clearInput() {
     setSrc('');
     setUploads([]);
+    if (fileRef.current) fileRef.current.value = '';
+    if (zipRef.current) zipRef.current.value = '';
+  }
+
+  function loadSample() {
+    setSrc(SAMPLE);
+    setUploads([]);
+    say('Contoh HTML dimuat.');
+  }
+
+  function reset() {
+    clearInput();
     setResult(null);
     setActive(null);
+    setOpenTabs([]);
     setDraft('');
-    say('');
+    setMsg({ text: '', error: false });
+    say('Ruang kerja dibersihkan.');
   }
 
   function reportText() {
@@ -243,6 +333,7 @@ export default function Home() {
     const name = (window.prompt('Nama file ZIP:', 'hasil-split') || '').trim();
     if (!name) return;
     download(buildZip(entries), name.replace(/[^\w.-]+/g, '-') + '.zip', 'application/zip');
+    say('ZIP diunduh: ' + name + '.zip');
   }
 
   function downloadOriginal() {
@@ -256,14 +347,29 @@ export default function Home() {
     download(buildZip(entries), 'original.zip', 'application/zip');
   }
 
+  function openPreviewTab() {
+    const html = preview ?? fallback;
+    const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+    window.open(url, '_blank', 'noopener');
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  }
+
   function onDrop(e) {
     e.preventDefault();
-    setUploads([...e.dataTransfer.files]);
+    setDragOver(false);
+    if (e.dataTransfer.files?.length) setUploads([...e.dataTransfer.files]);
   }
 
   // ---- Akun ----
+  function openAuth(mode = 'login') {
+    setAuthMode(mode);
+    setAuthErr('');
+    setAuthOpen(true);
+  }
+
   async function submitAuth(e) {
     e.preventDefault();
+    setAuthErr('');
     try {
       const d = await api('/api/auth/' + authMode, {
         method: 'POST',
@@ -271,10 +377,12 @@ export default function Home() {
       });
       setUser(d.user);
       setPassword('');
+      setAuthOpen(false);
       say('Berhasil masuk sebagai ' + d.user.email);
       loadList();
+      loadGh();
     } catch (err) {
-      say(err.message, true);
+      setAuthErr(err.message);
     }
   }
 
@@ -282,6 +390,7 @@ export default function Home() {
     await api('/api/auth/logout', { method: 'POST' }).catch(() => {});
     setUser(null);
     setProjects([]);
+    setGh({ configured: gh.configured, connected: false, login: null });
     say('Anda sudah keluar.');
   }
 
@@ -289,6 +398,26 @@ export default function Home() {
     try {
       const d = await api('/api/projects');
       setProjects(d.projects);
+    } catch (err) {
+      say(err.message, true);
+    }
+  }
+
+  async function loadGh() {
+    try {
+      const d = await api('/api/github/status');
+      setGh({ configured: d.configured, connected: d.connected, login: d.login });
+    } catch {
+      /* abaikan: status tampil sebagai belum terhubung */
+    }
+  }
+
+  async function disconnectGh() {
+    if (!window.confirm('Putuskan koneksi GitHub? Izin akan dicabut dari sisi GitHub.')) return;
+    try {
+      await api('/api/github/disconnect', { method: 'POST' });
+      setGh((g) => ({ ...g, connected: false, login: null }));
+      say('Koneksi GitHub diputus.');
     } catch (err) {
       say(err.message, true);
     }
@@ -357,16 +486,18 @@ export default function Home() {
         name: p.name,
       });
       setActive(first);
+      setOpenTabs([first]);
       setDraft(files.get(first));
       setTab('analysis');
       say('Proyek dibuka: ' + p.name);
+      scrollToWorkspace();
     } catch (err) {
       say(err.message, true);
     }
   }
 
   async function deleteProject(id, name) {
-    if (!window.confirm('Hapus proyek "' + name + '"?')) return;
+    if (!window.confirm('Hapus proyek "' + name + '"? Tindakan ini tidak bisa dibatalkan.')) return;
     try {
       await api('/api/projects/' + id, { method: 'DELETE' });
       if (result && result.projectId === id) setResult({ ...result, projectId: null });
@@ -378,233 +509,382 @@ export default function Home() {
   }
 
   const fallback = '<p style="font:14px sans-serif;padding:16px">Tidak ada titik masuk HTML di proyek ini.</p>';
+  const counts = validation.reduce((a, c) => ({ ...a, [c.lvl]: (a[c.lvl] || 0) + 1 }), {});
 
   return (
-    <main className="wrap">
-      <h1>UNIVERSAL CODE SPLITTER STUDIO</h1>
-      <p className="msg">Pisahkan kode, periksa hasilnya, pratinjau, simpan proyek, dan unduh ZIP.</p>
+    <>
+      <TopNav
+        online={online}
+        user={user}
+        gh={gh}
+        onOpenAuth={() => openAuth('login')}
+        onLogout={logout}
+        onDisconnectGh={disconnectGh}
+      />
 
-      <section className="card">
-        <div className="row" style={{ marginTop: 0 }}>
-          <span className="msg">
-            {user ? 'Masuk sebagai ' + user.email : 'Mode tamu: masuk untuk menyimpan proyek'}
-          </span>
-          <span style={{ flex: 1 }} />
-          {user && <button onClick={logout}>Keluar</button>}
-        </div>
+      <main className="wrap">
+        <section className="hero">
+          <span className="eyebrow">SMART CODE ANALYSIS ENGINE</span>
+          <h1>UNIVERSAL CODE SPLITTER</h1>
+          <p>Transform complex code into organized, modular projects.</p>
+        </section>
 
-        {!user && (
-          <form onSubmit={submitAuth} className="authform">
-            <div className="row" style={{ marginTop: 8 }}>
-              <button type="button" className={authMode === 'login' ? 'primary' : ''} onClick={() => setAuthMode('login')}>Masuk</button>
-              <button type="button" className={authMode === 'register' ? 'primary' : ''} onClick={() => setAuthMode('register')}>Daftar</button>
+        <section className="section" style={{ marginTop: 8 }}>
+          <div className="card input-card">
+            <div className="input-bar">
+              <select className="select" aria-label="Bahasa" value={lang} onChange={(e) => setLang(e.target.value)}>
+                <option value="">Deteksi otomatis</option>
+                <option value="html">HTML</option>
+                <option value="css">CSS</option>
+                <option value="js">JavaScript</option>
+                <option value="ts">TypeScript</option>
+                <option value="py">Python</option>
+                <option value="txt">Teks biasa</option>
+              </select>
+              <span className="detected">
+                {lang ? <>Dipilih: <b>{lang.toUpperCase()}</b></> : detected ? <>Terdeteksi: <b>{detected}</b></> : 'Tempel kode untuk deteksi'}
+              </span>
+              <span className="grow" />
+              <button className="btn sm" onClick={() => fileRef.current?.click()}>Pilih file</button>
+              <button className="btn sm" onClick={() => zipRef.current?.click()}>Unggah ZIP</button>
+              <button className="btn sm ghost" onClick={clearInput}>Kosongkan input</button>
+              <input ref={fileRef} type="file" multiple hidden onChange={(e) => setUploads([...e.target.files])} />
+              <input ref={zipRef} type="file" accept=".zip,application/zip" hidden onChange={(e) => setUploads([...e.target.files])} />
             </div>
-            <input type="email" required placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} />
-            <input type="password" required minLength={8} placeholder="Password (min. 8 karakter)" value={password} onChange={(e) => setPassword(e.target.value)} />
-            <div className="row">
-              <button className="primary" type="submit">{authMode === 'login' ? 'Masuk' : 'Buat akun'}</button>
-            </div>
-          </form>
-        )}
 
-        {user && (
-          <>
-            <h3>Proyek saya</h3>
-            {projects.length === 0 && <p className="msg">Belum ada proyek tersimpan.</p>}
-            {projects.map((p) => (
-              <div className="prow" key={p.id}>
-                <button onClick={() => openProject(p.id)}>{p.name}</button>
-                <span className="msg">{new Date(p.updated_at).toLocaleString('id-ID')}</span>
-                <button onClick={() => deleteProject(p.id, p.name)}>Hapus</button>
-              </div>
-            ))}
-          </>
-        )}
-      </section>
-
-      <section className="card">
-        <div className="row" style={{ marginTop: 0 }}>
-          <span className="msg">Kode</span>
-          <select value={lang} onChange={(e) => setLang(e.target.value)}>
-            <option value="">Deteksi otomatis</option>
-            <option value="html">HTML</option>
-            <option value="css">CSS</option>
-            <option value="js">JavaScript</option>
-            <option value="ts">TypeScript</option>
-            <option value="py">Python</option>
-            <option value="txt">Teks biasa</option>
-          </select>
-        </div>
-        <textarea
-          rows={10}
-          spellCheck={false}
-          value={src}
-          placeholder="Tempel kode di sini. Untuk memisahkan ke beberapa file, tambahkan baris penanda seperti: // FILE: src/app.js"
-          onChange={(e) => {
-            setSrc(e.target.value);
-            if (uploads.length) setUploads([]);
-          }}
-        />
-        <div className="drop" onDragOver={(e) => e.preventDefault()} onDrop={onDrop}>
-          <button type="button" onClick={() => fileRef.current?.click()}>Pilih file</button>
-          <input ref={fileRef} type="file" multiple hidden onChange={(e) => setUploads([...e.target.files])} />
-          {uploads.length > 0 && <div className="msg">{uploads.length} file dipilih (menggantikan teks tempel)</div>}
-        </div>
-        <div className="row">
-          <button className="primary" onClick={analyze}>Analisis dan pisahkan</button>
-          <button onClick={() => { setSrc(SAMPLE); setUploads([]); }}>Muat contoh HTML</button>
-          <button onClick={reset}>Bersihkan</button>
-        </div>
-        {msg.text && <p className={msg.error ? 'err' : 'msg'}>{msg.text}</p>}
-      </section>
-
-      {result && (
-        <section className="results">
-          <aside className="card">
-            <div className="msg">Proyek hasil{result.name ? ': ' + result.name : ''}</div>
-            <div className="filelist">
-              {[...result.files.keys()].sort().map((p) => (
-                <button
-                  key={p}
-                  className={'file' + (p === active ? ' active' : '')}
-                  onClick={() => openFile(p)}
-                >
-                  {p}
-                  <span className="size">{fmtSize(enc.encode(result.files.get(p)).length)}</span>
-                </button>
-              ))}
+            <div
+              className={'dropzone' + (dragOver ? ' over' : '')}
+              onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+              onDragLeave={() => setDragOver(false)}
+              onDrop={onDrop}
+            >
+              {uploads.length > 0 ? (
+                <div className="card" style={{ marginBottom: 10, padding: 12 }}>
+                  <span className="muted">{uploads.length} berkas dipilih. Berkas ini menggantikan teks tempel.</span>
+                  <div className="row" style={{ marginTop: 8 }}>
+                    {uploads.slice(0, 8).map((f) => (
+                      <span key={f.name + f.size} className="ext" style={{ padding: '3px 6px' }}>{f.name}</span>
+                    ))}
+                    {uploads.length > 8 && <span className="dim">+{uploads.length - 8} lagi</span>}
+                  </div>
+                </div>
+              ) : null}
+              <CodeEditor
+                value={src}
+                ariaLabel="Kode sumber"
+                placeholder={'Tempel kode di sini, atau seret berkas ke area ini.\nUntuk memisahkan ke beberapa file, tambahkan baris penanda seperti:\n// FILE: src/app.js'}
+                onChange={(e) => {
+                  setSrc(e.target.value);
+                  if (uploads.length) setUploads([]);
+                }}
+              />
             </div>
-            {user && (
-              <div className="row">
-                {result.projectId ? (
-                  <button className="primary" onClick={saveExisting}>Simpan perubahan</button>
-                ) : (
-                  <button className="primary" onClick={saveNew}>Simpan sebagai proyek</button>
-                )}
-                {result.projectId && <button onClick={saveNew}>Simpan sebagai baru</button>}
-              </div>
-            )}
-            <div className="row">
-              <button className="primary" onClick={downloadZip}>Unduh ZIP</button>
-              <button onClick={downloadOriginal}>Unduh asli</button>
-            </div>
-          </aside>
 
-          <div className="card">
-            <div className="row" style={{ marginTop: 0 }}>
-              <span className="msg">{active}</span>
-              <span style={{ flex: 1 }} />
-              <button onClick={saveFile}>Simpan file</button>
-              <button onClick={revertFile}>Kembalikan</button>
+            <div className="editor-foot">
+              <span>{src.length.toLocaleString('id-ID')} karakter</span>
+              <span>Batas total 2 MB</span>
             </div>
-            <textarea
-              className="editor"
-              spellCheck={false}
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
-                  e.preventDefault();
-                  saveFile();
-                }
-              }}
-            />
+
+            <div className="input-actions">
+              <button className="btn primary" onClick={analyze}>ANALYZE &amp; SPLIT</button>
+              <button className="btn" onClick={loadSample}>Import Example</button>
+              <button className="btn ghost" onClick={reset}>Clear Workspace</button>
+            </div>
           </div>
 
-          <aside className="card">
-            <div className="tabs">
-              {[
-                ['analysis', 'Analisis'],
-                ['validation', 'Validasi'],
-                ['compare', 'Bandingkan'],
-                ['preview', 'Pratinjau'],
-                ['languages', 'Bahasa'],
-              ].map(([k, label]) => (
-                <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{label}</button>
-              ))}
+          {msg.text && <div className={'toast ' + (msg.error ? 'err' : '')}>{msg.text}</div>}
+        </section>
+
+        {result && (
+          <section className="section" id="hasil">
+            <div className="section-head">
+              <h2>Ruang hasil{result.name ? ': ' + result.name : ''}</h2>
+              <span className="muted">
+                {result.files.size} file hasil · mode {result.mode}
+              </span>
             </div>
 
-            {tab === 'analysis' && (
-              <div>
-                <table>
-                  <tbody>
-                    {[
-                      ['Mode', result.mode],
-                      ['File asli', result.origMap.size],
-                      ['File hasil', result.files.size],
-                      ['Bahasa utama', result.analysis.primary],
-                      ['Baris (asli)', result.analysis.lines],
-                      ['Karakter (asli)', result.analysis.chars],
-                      ['Deklarasi terdeteksi', result.analysis.declared],
-                      ['Deklarasi duplikat', result.analysis.dupes.join(', ') || 'tidak ada'],
-                    ].map(([k, v]) => (
-                      <tr key={k}><th>{k}</th><td>{String(v)}</td></tr>
-                    ))}
-                  </tbody>
-                </table>
-                <h3>Struktur yang disarankan</h3>
-                <table>
-                  <tbody>
-                    {[...result.files.keys()].sort().map((p) => {
-                      const l = detectLanguage(p, result.files.get(p));
-                      return (
-                        <tr key={p}>
-                          <td>{p}</td>
-                          <td>{l}</td>
-                          <td>{supportFor(l)}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-
-            {tab === 'validation' && (
-              <div>
-                {validation.map((c, i) => (
-                  <div className="check" key={i}>
-                    <span className={'tag ' + c.lvl}>{c.lvl}</span> {c.m}
+            <div className="workspace">
+              <details className="panel" open>
+                <summary>Penjelajah <span className="count">{result.files.size}</span></summary>
+                <div className="panel-body">
+                  <Explorer files={result.files} active={active} onOpen={openFile} sizeOf={sizeOf} />
+                  {user && (
+                    <div className="row" style={{ marginTop: 12 }}>
+                      {result.projectId ? (
+                        <button className="btn primary sm" onClick={saveExisting}>Simpan perubahan</button>
+                      ) : (
+                        <button className="btn primary sm" onClick={saveNew}>Simpan sebagai proyek</button>
+                      )}
+                      {result.projectId && <button className="btn sm" onClick={saveNew}>Simpan sebagai baru</button>}
+                    </div>
+                  )}
+                  <div className="row" style={{ marginTop: 8 }}>
+                    <button className="btn primary sm" onClick={downloadZip}>Unduh ZIP</button>
+                    <button className="btn sm" onClick={downloadOriginal}>Unduh asli</button>
                   </div>
-                ))}
-              </div>
-            )}
-
-            {tab === 'compare' && (
-              <div className="cmp">
-                <div>
-                  <div className="msg">Asli (salinan tidak berubah)</div>
-                  <pre>{[...result.origMap].map(([n, t]) => '==== ' + n + ' ====\n' + t).join('\n\n')}</pre>
                 </div>
+              </details>
+
+              <details className="panel" open>
+                <summary>Editor</summary>
                 <div>
-                  <div className="msg">Hasil</div>
-                  <pre>{[...result.files].map(([n, t]) => '==== ' + n + ' ====\n' + t).join('\n\n')}</pre>
+                  <div className="tabbar">
+                    {openTabs.map((p) => (
+                      <div key={p} className={'tab' + (p === active ? ' on' : '')}>
+                        <button className="tabname" onClick={() => switchTo(p)} title={p}>{p}</button>
+                        <button className="x" aria-label={'Tutup ' + p} onClick={() => closeTab(p)}>×</button>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="editor-toolbar">
+                    <span className="path" title={active ?? ''}>{active ?? 'Tidak ada file dipilih'}</span>
+                    <span className="grow" />
+                    {active !== null && (
+                      <>
+                        <button className="btn sm" onClick={saveFile}>Simpan file</button>
+                        <button className="btn sm" onClick={revertFile}>Kembalikan</button>
+                      </>
+                    )}
+                  </div>
+                  {active !== null ? (
+                    <div style={{ padding: 12 }}>
+                      <CodeEditor
+                        className="tall"
+                        ariaLabel={'Editor ' + active}
+                        value={draft}
+                        onChange={(e) => setDraft(e.target.value)}
+                        onKeyDown={(e) => {
+                          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+                            e.preventDefault();
+                            saveFile();
+                          }
+                        }}
+                      />
+                    </div>
+                  ) : (
+                    <div className="empty" style={{ margin: 12 }}>Pilih file dari penjelajah untuk mulai mengedit.</div>
+                  )}
+                  <div className="editor-foot">
+                    <span>{draft.split('\n').length} baris</span>
+                    <span>Ctrl+S untuk menyimpan file</span>
+                  </div>
                 </div>
-              </div>
-            )}
+              </details>
 
-            {tab === 'preview' && (
-              <div>
-                <iframe title="Pratinjau" sandbox="allow-scripts" srcDoc={preview ?? fallback} />
-                <p className="msg">
-                  Tekan Simpan file dulu setelah mengedit agar perubahan tampil di pratinjau.
-                  CSS dan JS lokal sudah disisipkan. Gambar dan aset lain mungkin tidak tampil.
-                </p>
-              </div>
-            )}
+              <details className="panel" open>
+                <summary>Analisis &amp; validasi</summary>
+                <div className="panel-body">
+                  <div className="seg">
+                    {[
+                      ['analysis', 'Analisis'],
+                      ['validation', 'Validasi'],
+                      ['compare', 'Bandingkan'],
+                      ['preview', 'Pratinjau'],
+                      ['languages', 'Bahasa'],
+                    ].map(([k, label]) => (
+                      <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{label}</button>
+                    ))}
+                  </div>
 
-            {tab === 'languages' && (
-              <table>
-                <tbody>
-                  {Object.values(EXT).filter((v, i, a) => a.indexOf(v) === i).sort().map((l) => (
-                    <tr key={l}><td>{l}</td><td>{supportFor(l)}</td></tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </aside>
+                  {tab === 'analysis' && (
+                    <div>
+                      <table>
+                        <tbody>
+                          {[
+                            ['Mode', result.mode],
+                            ['File asli', result.origMap.size],
+                            ['File hasil', result.files.size],
+                            ['Bahasa utama', result.analysis.primary],
+                            ['Baris (asli)', result.analysis.lines],
+                            ['Karakter (asli)', result.analysis.chars],
+                            ['Deklarasi terdeteksi', result.analysis.declared],
+                            ['Deklarasi duplikat', result.analysis.dupes.join(', ') || 'tidak ada'],
+                          ].map(([k, v]) => (
+                            <tr key={k}><th>{k}</th><td>{String(v)}</td></tr>
+                          ))}
+                        </tbody>
+                      </table>
+                      <h3 style={{ margin: '16px 0 6px', fontSize: 12, color: 'var(--muted)', fontWeight: 500 }}>Struktur yang disarankan</h3>
+                      <table>
+                        <tbody>
+                          {[...result.files.keys()].sort().map((p) => {
+                            const l = detectLanguage(p, result.files.get(p));
+                            return (
+                              <tr key={p}>
+                                <td>{p}</td>
+                                <td>{l}</td>
+                                <td className="muted">{supportFor(l)}</td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+
+                  {tab === 'validation' && (
+                    <div>
+                      <div className="row" style={{ marginBottom: 8 }}>
+                        <span className="lvl PASSED">{counts.PASSED || 0} lulus</span>
+                        <span className="lvl WARNING">{counts.WARNING || 0} peringatan</span>
+                        <span className="lvl ERROR">{counts.ERROR || 0} error</span>
+                      </div>
+                      <div className="checks">
+                        {validation.map((c, i) => (
+                          <div className="check" key={i}>
+                            <span className={'lvl ' + c.lvl}>{c.lvl}</span>
+                            <span>{c.m}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {tab === 'compare' && (
+                    <div className="cmp">
+                      <div>
+                        <div className="muted" style={{ fontSize: 12 }}>Asli (salinan tidak berubah)</div>
+                        <pre>{[...result.origMap].map(([n, t]) => '==== ' + n + ' ====\n' + t).join('\n\n')}</pre>
+                      </div>
+                      <div>
+                        <div className="muted" style={{ fontSize: 12 }}>Hasil</div>
+                        <pre>{[...result.files].map(([n, t]) => '==== ' + n + ' ====\n' + t).join('\n\n')}</pre>
+                      </div>
+                    </div>
+                  )}
+
+                  {tab === 'preview' && (
+                    <div>
+                      <div className="vp">
+                        {Object.entries(VIEWPORTS).map(([k, v]) => (
+                          <button key={k} className={'btn sm' + (viewport === k ? ' primary' : '')} onClick={() => setViewport(k)}>
+                            {v.label}
+                          </button>
+                        ))}
+                        <span className="grow" />
+                        <button className="btn sm" onClick={() => setPreviewKey((k) => k + 1)}>Muat ulang</button>
+                        <button className="btn sm" onClick={openPreviewTab}>Buka di tab baru</button>
+                      </div>
+                      <div className="frame-wrap">
+                        <iframe
+                          key={previewKey}
+                          title="Pratinjau"
+                          sandbox="allow-scripts"
+                          srcDoc={preview ?? fallback}
+                          style={{ width: VIEWPORTS[viewport].width }}
+                        />
+                      </div>
+                      <p className="hint">
+                        Tekan Simpan file setelah mengedit agar perubahan tampil di pratinjau.
+                        CSS dan JS lokal sudah disisipkan. Gambar dan aset lain mungkin tidak tampil.
+                      </p>
+                    </div>
+                  )}
+
+                  {tab === 'languages' && (
+                    <table>
+                      <tbody>
+                        {Object.values(EXT).filter((v, i, a) => a.indexOf(v) === i).sort().map((l) => (
+                          <tr key={l}><td>{l}</td><td className="muted">{supportFor(l)}</td></tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+              </details>
+
+              <details className="panel full" open>
+                <summary>
+                  Log proses <span className="count">{logs.length}</span>
+                </summary>
+                <div className="panel-body">
+                  {logs.length === 0 ? (
+                    <span className="muted">Belum ada aktivitas.</span>
+                  ) : (
+                    <div className="logs">
+                      {logs.slice().reverse().map((l, i) => (
+                        <div key={i} className={l.error ? 'e' : ''}>
+                          <span className="t">{l.t}</span>
+                          {l.text}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </details>
+            </div>
+          </section>
+        )}
+
+        <section className="section" id="proyek">
+          <div className="section-head">
+            <h2>Proyek Saya</h2>
+            {user && <span className="muted">{projects.length} proyek</span>}
+          </div>
+          {!user ? (
+            <div className="empty">
+              Masuk untuk menyimpan dan membuka proyek Anda.{' '}
+              <button className="btn sm primary" style={{ marginLeft: 8 }} onClick={() => openAuth('login')}>Masuk</button>
+            </div>
+          ) : (
+            <ProjectCards projects={projects} onOpen={openProject} onDelete={deleteProject} />
+          )}
         </section>
+
+        <section className="section" id="panduan">
+          <div className="section-head">
+            <h2>Panduan singkat</h2>
+          </div>
+          <div className="steps">
+            <div className="step">
+              <div className="n">01</div>
+              <h3>Masukkan kode</h3>
+              <p>Tempel kode, pilih beberapa berkas, atau unggah ZIP. Batas total 2 MB.</p>
+            </div>
+            <div className="step">
+              <div className="n">02</div>
+              <h3>Analisis dan pisahkan</h3>
+              <p>Hasil pemisahan muncul di ruang kerja. Salinan asli tidak pernah diubah.</p>
+            </div>
+            <div className="step">
+              <div className="n">03</div>
+              <h3>Periksa dan unduh</h3>
+              <p>Edit file, cek validasi dan pratinjau, lalu unduh ZIP atau simpan sebagai proyek.</p>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      {authOpen && (
+        <div
+          className="backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Masuk"
+          onClick={() => setAuthOpen(false)}
+          onKeyDown={(e) => { if (e.key === 'Escape') setAuthOpen(false); }}
+        >
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <h2>{authMode === 'login' ? 'Masuk' : 'Buat akun'}</h2>
+            <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+              Akun menyimpan proyek Anda dan menjadi dasar untuk menghubungkan GitHub.
+            </p>
+            <div className="seg-auth" style={{ marginTop: 14 }}>
+              <button type="button" className={authMode === 'login' ? 'on' : ''} onClick={() => { setAuthMode('login'); setAuthErr(''); }}>Masuk</button>
+              <button type="button" className={authMode === 'register' ? 'on' : ''} onClick={() => { setAuthMode('register'); setAuthErr(''); }}>Daftar</button>
+            </div>
+            <form onSubmit={submitAuth}>
+              <input className="field" type="email" required autoFocus placeholder="Email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+              <input className="field" type="password" required minLength={8} placeholder="Password (min. 8 karakter)" autoComplete={authMode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={(e) => setPassword(e.target.value)} />
+              {authErr && <div className="err" style={{ fontSize: 13 }}>{authErr}</div>}
+              <button className="btn primary" type="submit" style={{ width: '100%' }}>
+                {authMode === 'login' ? 'Masuk' : 'Buat akun'}
+              </button>
+            </form>
+          </div>
+        </div>
       )}
-    </main>
+    </>
   );
 }

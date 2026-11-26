@@ -17,7 +17,7 @@ export async function GET() {
   try {
     const u = await currentUser();
     if (!u) return NextResponse.json({ error: 'Harus masuk terlebih dahulu.' }, { status: 401 });
-    const projects = await db()`SELECT id, name, mode, updated_at FROM projects
+    const projects = await db()`SELECT id, name, mode, updated_at, jsonb_array_length(files) AS file_count FROM projects
       WHERE user_id = ${u.id} ORDER BY updated_at DESC LIMIT 100`;
     return NextResponse.json({ projects });
   } catch (err) {
