@@ -190,7 +190,9 @@ export default function Home() {
     for (const [p, c] of currentFiles()) entries.push({ name: p, data: enc.encode(c) });
     for (const [p, c] of result.origMap) entries.push({ name: '_original/' + p, data: enc.encode(c) });
     entries.push({ name: 'REPORT.txt', data: enc.encode(reportText()) });
-    download(buildZip(entries), 'universal-split-project.zip', 'application/zip');
+    const name = (window.prompt('Nama file ZIP:', 'hasil-split') || '').trim();
+    if (!name) return;
+    download(buildZip(entries), name.replace(/[^\w.-]+/g, '-') + '.zip', 'application/zip');
   }
 
   function downloadOriginal() {
