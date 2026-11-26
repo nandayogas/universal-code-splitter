@@ -13,6 +13,7 @@ import {
   supportFor,
 } from '../lib/splitter.js';
 import { buildZip } from '../lib/zip.js';
+import { readZip } from '../lib/unzip.js';
 
 const enc = new TextEncoder();
 
@@ -58,10 +59,16 @@ async function readUploads(list) {
   for (const f of list) {
     total += f.size;
     if (total > MAX_BYTES) throw new Error('Total unggahan melebihi 2 MB.');
-    if (/\.zip$/i.test(f.name)) {
-      throw new Error('Impor ZIP belum tersedia di tahap ini. Ekstrak dulu lalu unggah file-filenya.');
-    }
     const buf = new Uint8Array(await f.arrayBuffer());
+    if (/\.zip$/i.test(f.name)) {
+      const { entries } = await readZip(buf);
+      for (const [zp, data] of entries) {
+        if (data.subarray(0, 8192).includes(0)) throw new Error(zp + ' tampak seperti file biner, dilewati.');
+        if (m.has(zp)) throw new Error('Path duplikat: ' + zp);
+        m.set(zp, new TextDecoder().decode(data));
+      }
+      continue;
+    }
     if (buf.subarray(0, 8192).includes(0)) throw new Error(f.name + ' tampak seperti file biner, dilewati.');
     const p = (f.webkitRelativePath || f.name).replace(/\\/g, '/');
     if (m.has(p)) throw new Error('Path duplikat: ' + p);
