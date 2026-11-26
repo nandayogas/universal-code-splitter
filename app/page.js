@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   MAX_BYTES,
   EXT,
@@ -85,6 +85,16 @@ function fmtSize(n) {
   return n < 1024 ? n + ' B' : (n / 1024).toFixed(1) + ' KB';
 }
 
+async function api(path, opts = {}) {
+  const r = await fetch(path, {
+    ...opts,
+    headers: { 'Content-Type': 'application/json' },
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || 'Permintaan gagal.');
+  return d;
+}
+
 export default function Home() {
   const [src, setSrc] = useState('');
   const [lang, setLang] = useState('');
@@ -96,8 +106,29 @@ export default function Home() {
   const [msg, setMsg] = useState({ text: '', error: false });
   const fileRef = useRef(null);
 
+  // Akun dan proyek
+  const [user, setUser] = useState(null);
+  const [authMode, setAuthMode] = useState('login');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [projects, setProjects] = useState([]);
+
   const validation = useMemo(() => (result ? validateProject(result) : []), [result]);
   const preview = useMemo(() => (result ? buildPreview(result.files) : null), [result]);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const d = await api('/api/auth/me');
+        if (d.user) {
+          setUser(d.user);
+          loadList();
+        }
+      } catch {
+        /* abaikan: mode tamu */
+      }
+    })();
+  }, []);
 
   function say(text, error = false) {
     setMsg({ text, error });
@@ -123,6 +154,8 @@ export default function Home() {
         snapshot: new Map(sp.files),
         integrity: checkIntegrity(origMap, sp.files, sp.mode),
         analysis: analyzeText(origMap),
+        projectId: null,
+        name: '',
       };
       const first = sp.files.has('index.html') ? 'index.html' : [...sp.files.keys()][0];
       setResult(r);
@@ -211,15 +244,169 @@ export default function Home() {
     setUploads([...e.dataTransfer.files]);
   }
 
+  // ---- Akun ----
+  async function submitAuth(e) {
+    e.preventDefault();
+    try {
+      const d = await api('/api/auth/' + authMode, {
+        method: 'POST',
+        body: JSON.stringify({ email, password }),
+      });
+      setUser(d.user);
+      setPassword('');
+      say('Berhasil masuk sebagai ' + d.user.email);
+      loadList();
+    } catch (err) {
+      say(err.message, true);
+    }
+  }
+
+  async function logout() {
+    await api('/api/auth/logout', { method: 'POST' }).catch(() => {});
+    setUser(null);
+    setProjects([]);
+    say('Anda sudah keluar.');
+  }
+
+  async function loadList() {
+    try {
+      const d = await api('/api/projects');
+      setProjects(d.projects);
+    } catch (err) {
+      say(err.message, true);
+    }
+  }
+
+  function payload() {
+    const cur = currentFiles();
+    return {
+      mode: result.mode,
+      notes: result.notes,
+      files: [...cur],
+      original: [...result.origMap],
+    };
+  }
+
+  async function saveNew() {
+    if (!result) return;
+    const name = (window.prompt('Nama proyek:', 'proyek-baru') || '').trim();
+    if (!name) return;
+    try {
+      const files = currentFiles();
+      const d = await api('/api/projects', {
+        method: 'POST',
+        body: JSON.stringify({ name, ...payload() }),
+      });
+      setResult({ ...result, files, projectId: d.project.id, name });
+      say('Proyek disimpan: ' + name);
+      loadList();
+    } catch (err) {
+      say(err.message, true);
+    }
+  }
+
+  async function saveExisting() {
+    if (!result || !result.projectId) return;
+    try {
+      const files = currentFiles();
+      await api('/api/projects/' + result.projectId, {
+        method: 'PUT',
+        body: JSON.stringify(payload()),
+      });
+      setResult({ ...result, files });
+      say('Perubahan proyek disimpan.');
+      loadList();
+    } catch (err) {
+      say(err.message, true);
+    }
+  }
+
+  async function openProject(id) {
+    try {
+      const d = await api('/api/projects/' + id);
+      const p = d.project;
+      const origMap = new Map(p.original);
+      const files = new Map(p.files);
+      const first = files.has('index.html') ? 'index.html' : [...files.keys()][0];
+      setResult({
+        origMap,
+        mode: p.mode,
+        notes: p.notes || [],
+        files,
+        snapshot: new Map(files),
+        integrity: checkIntegrity(origMap, files, p.mode),
+        analysis: analyzeText(origMap),
+        projectId: p.id,
+        name: p.name,
+      });
+      setActive(first);
+      setDraft(files.get(first));
+      setTab('analysis');
+      say('Proyek dibuka: ' + p.name);
+    } catch (err) {
+      say(err.message, true);
+    }
+  }
+
+  async function deleteProject(id, name) {
+    if (!window.confirm('Hapus proyek "' + name + '"?')) return;
+    try {
+      await api('/api/projects/' + id, { method: 'DELETE' });
+      if (result && result.projectId === id) setResult({ ...result, projectId: null });
+      say('Proyek dihapus.');
+      loadList();
+    } catch (err) {
+      say(err.message, true);
+    }
+  }
+
   const fallback = '<p style="font:14px sans-serif;padding:16px">Tidak ada titik masuk HTML di proyek ini.</p>';
 
   return (
     <main className="wrap">
       <h1>UNIVERSAL CODE SPLITTER STUDIO</h1>
-      <p className="msg">Tahap A: pisahkan kode, periksa hasilnya, pratinjau, lalu unduh ZIP.</p>
+      <p className="msg">Pisahkan kode, periksa hasilnya, pratinjau, simpan proyek, dan unduh ZIP.</p>
 
       <section className="card">
-        <div className="row">
+        <div className="row" style={{ marginTop: 0 }}>
+          <span className="msg">
+            {user ? 'Masuk sebagai ' + user.email : 'Mode tamu: masuk untuk menyimpan proyek'}
+          </span>
+          <span style={{ flex: 1 }} />
+          {user && <button onClick={logout}>Keluar</button>}
+        </div>
+
+        {!user && (
+          <form onSubmit={submitAuth} className="authform">
+            <div className="row" style={{ marginTop: 8 }}>
+              <button type="button" className={authMode === 'login' ? 'primary' : ''} onClick={() => setAuthMode('login')}>Masuk</button>
+              <button type="button" className={authMode === 'register' ? 'primary' : ''} onClick={() => setAuthMode('register')}>Daftar</button>
+            </div>
+            <input type="email" required placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} />
+            <input type="password" required minLength={8} placeholder="Password (min. 8 karakter)" value={password} onChange={(e) => setPassword(e.target.value)} />
+            <div className="row">
+              <button className="primary" type="submit">{authMode === 'login' ? 'Masuk' : 'Buat akun'}</button>
+            </div>
+          </form>
+        )}
+
+        {user && (
+          <>
+            <h3>Proyek saya</h3>
+            {projects.length === 0 && <p className="msg">Belum ada proyek tersimpan.</p>}
+            {projects.map((p) => (
+              <div className="prow" key={p.id}>
+                <button onClick={() => openProject(p.id)}>{p.name}</button>
+                <span className="msg">{new Date(p.updated_at).toLocaleString('id-ID')}</span>
+                <button onClick={() => deleteProject(p.id, p.name)}>Hapus</button>
+              </div>
+            ))}
+          </>
+        )}
+      </section>
+
+      <section className="card">
+        <div className="row" style={{ marginTop: 0 }}>
           <span className="msg">Kode</span>
           <select value={lang} onChange={(e) => setLang(e.target.value)}>
             <option value="">Deteksi otomatis</option>
@@ -241,19 +428,9 @@ export default function Home() {
             if (uploads.length) setUploads([]);
           }}
         />
-        <div
-          className="drop"
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={onDrop}
-        >
+        <div className="drop" onDragOver={(e) => e.preventDefault()} onDrop={onDrop}>
           <button type="button" onClick={() => fileRef.current?.click()}>Pilih file</button>
-          <input
-            ref={fileRef}
-            type="file"
-            multiple
-            hidden
-            onChange={(e) => setUploads([...e.target.files])}
-          />
+          <input ref={fileRef} type="file" multiple hidden onChange={(e) => setUploads([...e.target.files])} />
           {uploads.length > 0 && <div className="msg">{uploads.length} file dipilih (menggantikan teks tempel)</div>}
         </div>
         <div className="row">
@@ -267,7 +444,7 @@ export default function Home() {
       {result && (
         <section className="results">
           <aside className="card">
-            <div className="msg">Proyek hasil</div>
+            <div className="msg">Proyek hasil{result.name ? ': ' + result.name : ''}</div>
             <div className="filelist">
               {[...result.files.keys()].sort().map((p) => (
                 <button
@@ -280,6 +457,16 @@ export default function Home() {
                 </button>
               ))}
             </div>
+            {user && (
+              <div className="row">
+                {result.projectId ? (
+                  <button className="primary" onClick={saveExisting}>Simpan perubahan</button>
+                ) : (
+                  <button className="primary" onClick={saveNew}>Simpan sebagai proyek</button>
+                )}
+                {result.projectId && <button onClick={saveNew}>Simpan sebagai baru</button>}
+              </div>
+            )}
             <div className="row">
               <button className="primary" onClick={downloadZip}>Unduh ZIP</button>
               <button onClick={downloadOriginal}>Unduh asli</button>
@@ -290,7 +477,7 @@ export default function Home() {
             <div className="row" style={{ marginTop: 0 }}>
               <span className="msg">{active}</span>
               <span style={{ flex: 1 }} />
-              <button onClick={saveFile}>Simpan</button>
+              <button onClick={saveFile}>Simpan file</button>
               <button onClick={revertFile}>Kembalikan</button>
             </div>
             <textarea
@@ -342,12 +529,12 @@ export default function Home() {
                 <table>
                   <tbody>
                     {[...result.files.keys()].sort().map((p) => {
-                      const lang = detectLanguage(p, result.files.get(p));
+                      const l = detectLanguage(p, result.files.get(p));
                       return (
                         <tr key={p}>
                           <td>{p}</td>
-                          <td>{lang}</td>
-                          <td>{supportFor(lang)}</td>
+                          <td>{l}</td>
+                          <td>{supportFor(l)}</td>
                         </tr>
                       );
                     })}
@@ -383,7 +570,7 @@ export default function Home() {
               <div>
                 <iframe title="Pratinjau" sandbox="allow-scripts" srcDoc={preview ?? fallback} />
                 <p className="msg">
-                  Tekan Simpan dulu setelah mengedit agar perubahan tampil di pratinjau.
+                  Tekan Simpan file dulu setelah mengedit agar perubahan tampil di pratinjau.
                   CSS dan JS lokal sudah disisipkan. Gambar dan aset lain mungkin tidak tampil.
                 </p>
               </div>
