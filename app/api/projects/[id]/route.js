@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server';
 import { db } from '../../../../lib/db.js';
 import { currentUser } from '../../../../lib/auth.js';
 
-const MAX_CHARS = 5 * 1024 * 1024;
+const MAX_CHARS = 4 * 1024 * 1024;
 
 function validPairs(arr) {
   return Array.isArray(arr)
@@ -43,7 +43,7 @@ export async function PUT(req, { params }) {
 
     const body = await req.json().catch(() => ({}));
     if (JSON.stringify(body).length > MAX_CHARS) {
-      return NextResponse.json({ error: 'Proyek terlalu besar (maks 5 MB).' }, { status: 413 });
+      return NextResponse.json({ error: 'Proyek terlalu besar (maks 4 MB).' }, { status: 413 });
     }
     if (!validPairs(body.files)) {
       return NextResponse.json({ error: 'Data proyek tidak valid.' }, { status: 400 });

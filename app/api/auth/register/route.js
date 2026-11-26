@@ -14,6 +14,9 @@ export async function POST(req) {
     if (!/^\S+@\S+\.\S+$/.test(email)) {
       return NextResponse.json({ error: 'Email tidak valid.' }, { status: 400 });
     }
+    if (Buffer.byteLength(password, 'utf8') > 72) {
+      return NextResponse.json({ error: 'Password maksimal 72 byte.' }, { status: 400 });
+    }
     if (password.length < 8) {
       return NextResponse.json({ error: 'Password minimal 8 karakter.' }, { status: 400 });
     }
