@@ -2,11 +2,11 @@
 export function Logo({ size = 28 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" focusable="false">
-      <rect x="1.25" y="1.25" width="29.5" height="29.5" rx="5" fill="none" stroke="#29312B" strokeWidth="1.5" />
-      <rect x="6" y="6" width="9" height="9" rx="1" fill="#B8F36B" />
-      <rect x="17" y="6" width="9" height="9" rx="1" fill="none" stroke="#F1F5F2" strokeWidth="1.5" />
-      <rect x="6" y="17" width="9" height="9" rx="1" fill="none" stroke="#F1F5F2" strokeWidth="1.5" />
-      <rect x="17" y="17" width="9" height="9" rx="1" fill="#F1F5F2" fillOpacity=".3" />
+      <rect x="1.25" y="1.25" width="29.5" height="29.5" rx="5" fill="none" stroke="#1E2B21" strokeWidth="1.5" />
+      <rect x="6" y="6" width="9" height="9" rx="1" fill="#8BFF45" />
+      <rect x="17" y="6" width="9" height="9" rx="1" fill="none" stroke="#F2F5F0" strokeWidth="1.5" />
+      <rect x="6" y="17" width="9" height="9" rx="1" fill="none" stroke="#F2F5F0" strokeWidth="1.5" />
+      <rect x="17" y="17" width="9" height="9" rx="1" fill="#F2F5F0" fillOpacity=".3" />
     </svg>
   );
 }

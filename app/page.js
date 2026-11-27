@@ -19,6 +19,9 @@ import CodeEditor from './components/CodeEditor.js';
 import Explorer from './components/Explorer.js';
 import ProjectCards from './components/ProjectCards.js';
 import GithubPush from './components/GithubPush.js';
+import Sidebar, { NAV } from './components/Sidebar.js';
+import { GithubMark } from './components/Brand.js';
+import CommandPalette from './components/CommandPalette.js';
 
 const enc = new TextEncoder();
 
@@ -159,10 +162,30 @@ export default function Home() {
   const [password, setPassword] = useState('');
   const [projects, setProjects] = useState([]);
   const [gh, setGh] = useState({ configured: null, connected: false, login: null });
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [activeNav, setActiveNav] = useState('beranda');
+  const [pq, setPq] = useState('');
+  const [modeFilter, setModeFilter] = useState('');
+  const [sortBy, setSortBy] = useState('new');
 
   const validation = useMemo(() => (result ? validateProject(result) : []), [result]);
   const preview = useMemo(() => (result ? buildPreview(result.files) : null), [result]);
   const detected = useMemo(() => (src.trim() ? detectLanguage('', src) : ''), [src]);
+  const modes = useMemo(() => [...new Set(projects.map((p) => p.mode))].sort(), [projects]);
+  const visibleProjects = useMemo(() => {
+    const t = pq.trim().toLowerCase();
+    const list = projects.filter(
+      (p) => (!t || p.name.toLowerCase().includes(t)) && (!modeFilter || p.mode === modeFilter)
+    );
+    return list.slice().sort(
+      sortBy === 'name'
+        ? (a, b) => a.name.localeCompare(b.name)
+        : (a, b) => new Date(b.updated_at) - new Date(a.updated_at)
+    );
+  }, [projects, pq, modeFilter, sortBy]);
 
   useEffect(() => {
     (async () => {
@@ -186,6 +209,18 @@ export default function Home() {
       say(GH_MESSAGES[param] || 'Status GitHub: ' + param, param !== 'connected');
       window.history.replaceState(null, '', window.location.pathname);
     }
+  }, []);
+
+  useEffect(() => {
+    try { setCollapsed(localStorage.getItem('ucs-sb-collapsed') === '1'); } catch { /* abaikan */ }
+    function onKey(e) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((o) => !o);
+      }
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
   }, []);
 
   function say(text, error = false) {
@@ -361,6 +396,49 @@ export default function Home() {
     if (e.dataTransfer.files?.length) setUploads([...e.dataTransfer.files]);
   }
 
+  // ---- Navigasi ----
+  function isMobile() {
+    return window.matchMedia('(max-width: 899px)').matches;
+  }
+
+  function toggleSidebar() {
+    if (isMobile()) {
+      setSidebarOpen((o) => !o);
+      return;
+    }
+    const next = !collapsed;
+    setCollapsed(next);
+    try { localStorage.setItem('ucs-sb-collapsed', next ? '1' : '0'); } catch { /* abaikan */ }
+  }
+
+  function navigate(item) {
+    setActiveNav(item.id);
+    setSidebarOpen(false);
+    setProfileOpen(false);
+    if (item.target === 'top') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    setTimeout(
+      () => document.getElementById(item.target)?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+      60
+    );
+  }
+
+  const navItem = (id) => NAV.find((n) => n.id === id);
+
+  const commands = [
+    ...NAV.map((n) => ({ key: 'nav:' + n.id, group: 'Menu', label: n.label, run: () => navigate(n) })),
+    ...projects.map((p) => ({ key: 'proj:' + p.id, group: 'Proyek', label: p.name, hint: p.mode, run: () => openProject(p.id) })),
+    ...(src.trim() || uploads.length
+      ? [{ key: 'act:analyze', group: 'Aksi', label: 'Analisis & split', hint: 'dari kode di editor', run: () => analyze() }]
+      : []),
+    { key: 'act:sample', group: 'Aksi', label: 'Import Example', run: () => loadSample() },
+    { key: 'act:clear', group: 'Aksi', label: 'Clear Workspace', run: () => reset() },
+    ...(result ? [{ key: 'act:zip', group: 'Aksi', label: 'Unduh ZIP', run: () => downloadZip() }] : []),
+    ...(user ? [{ key: 'act:logout', group: 'Akun', label: 'Keluar', run: () => logout() }] : []),
+  ];
+
   // ---- Akun ----
   function openAuth(mode = 'login') {
     setAuthMode(mode);
@@ -514,23 +592,43 @@ export default function Home() {
 
   return (
     <>
-      <TopNav
-        online={online}
-        user={user}
-        gh={gh}
-        onOpenAuth={() => openAuth('login')}
-        onLogout={logout}
-        onDisconnectGh={disconnectGh}
-      />
+      <div className={'app-shell' + (collapsed ? ' collapsed' : '') + (sidebarOpen ? ' drawer-open' : '')}>
+        <Sidebar
+          collapsed={collapsed}
+          active={activeNav}
+          user={user}
+          onNavigate={navigate}
+          onClose={() => setSidebarOpen(false)}
+          onToggleCollapse={toggleSidebar}
+        />
+        <div className="sb-backdrop" onClick={() => setSidebarOpen(false)} />
 
-      <main className="wrap">
-        <section className="hero">
+        <div className="app-main">
+          <TopNav
+            online={online}
+            user={user}
+            gh={gh}
+            onToggleSidebar={toggleSidebar}
+            onOpenPalette={() => setPaletteOpen(true)}
+            onOpenAuth={() => openAuth('login')}
+            profileOpen={profileOpen}
+            setProfileOpen={setProfileOpen}
+            onGoSettings={() => navigate(navItem('pengaturan'))}
+            onLogout={logout}
+          />
+
+          <main className="wrap">
+        <section className="hero" id="top">
           <span className="eyebrow">SMART CODE ANALYSIS ENGINE</span>
           <h1>UNIVERSAL CODE SPLITTER</h1>
           <p>Transform complex code into organized, modular projects.</p>
+          <div className="hero-actions">
+            <button className="btn primary" onClick={() => navigate(navItem('workspace'))}>Mulai Sekarang</button>
+            <button className="btn" onClick={() => navigate(navItem('bantuan'))}>Dokumentasi</button>
+          </div>
         </section>
 
-        <section className="section" style={{ marginTop: 8 }}>
+        <section className="section" id="editor" style={{ marginTop: 8 }}>
           <div className="card input-card">
             <div className="input-bar">
               <select className="select" aria-label="Bahasa" value={lang} onChange={(e) => setLang(e.target.value)}>
@@ -847,8 +945,80 @@ export default function Home() {
               <button className="btn sm primary" style={{ marginLeft: 8 }} onClick={() => openAuth('login')}>Masuk</button>
             </div>
           ) : (
-            <ProjectCards projects={projects} onOpen={openProject} onDelete={deleteProject} />
+            <>
+              <div className="proj-tools">
+                <input className="field" placeholder="Cari nama proyek…" aria-label="Cari proyek" value={pq} onChange={(e) => setPq(e.target.value)} />
+                <select className="field" aria-label="Filter mode" value={modeFilter} onChange={(e) => setModeFilter(e.target.value)}>
+                  <option value="">Semua mode</option>
+                  {modes.map((m) => <option key={m} value={m}>{m}</option>)}
+                </select>
+                <select className="field" aria-label="Urutkan" value={sortBy} onChange={(e) => setSortBy(e.target.value)}>
+                  <option value="new">Terbaru</option>
+                  <option value="name">Nama A–Z</option>
+                </select>
+              </div>
+              <ProjectCards
+                projects={visibleProjects}
+                hasFilter={Boolean(pq.trim() || modeFilter)}
+                onOpen={openProject}
+                onDelete={deleteProject}
+              />
+            </>
           )}
+        </section>
+
+        <section className="section" id="github">
+          <div className="section-head">
+            <h2>Integrasi GitHub</h2>
+          </div>
+          <div className="card">
+            {gh.configured === false ? (
+              <span className="muted">GitHub belum diatur di server.</span>
+            ) : !user ? (
+              <div className="row">
+                <span className="muted">Masuk ke aplikasi dulu, lalu hubungkan GitHub.</span>
+                <span className="grow" />
+                <button className="btn sm" onClick={() => openAuth('login')}>Masuk</button>
+              </div>
+            ) : gh.connected ? (
+              <div className="row">
+                <span className="ok">Terhubung sebagai <b>@{gh.login}</b></span>
+                <span className="grow" />
+                <button className="btn sm danger" onClick={disconnectGh}>Putuskan</button>
+              </div>
+            ) : (
+              <div className="row">
+                <span className="muted">Belum terhubung.</span>
+                <span className="grow" />
+                <a className="btn sm gh" href="/api/github/connect"><GithubMark size={14} />Hubungkan GitHub</a>
+              </div>
+            )}
+            <p className="hint">Setelah analisis, panel push ke GitHub muncul di ruang hasil.</p>
+          </div>
+        </section>
+
+        <section className="section" id="pengaturan">
+          <div className="section-head">
+            <h2>Pengaturan</h2>
+          </div>
+          <div className="card">
+            {user ? (
+              <>
+                <table>
+                  <tbody>
+                    <tr><th>Email</th><td>{user.email}</td></tr>
+                    <tr><th>GitHub</th><td>{gh.connected ? '@' + gh.login : 'Belum terhubung'}</td></tr>
+                    <tr><th>Status server</th><td>{online === null ? 'Memeriksa…' : online ? 'Online' : 'Offline'}</td></tr>
+                  </tbody>
+                </table>
+                <div className="row" style={{ marginTop: 12 }}>
+                  <button className="btn danger" onClick={logout}>Keluar</button>
+                </div>
+              </>
+            ) : (
+              <span className="muted">Masuk untuk melihat pengaturan akun.</span>
+            )}
+          </div>
         </section>
 
         <section className="section" id="panduan">
@@ -873,7 +1043,11 @@ export default function Home() {
             </div>
           </div>
         </section>
-      </main>
+          </main>
+        </div>
+      </div>
+
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} commands={commands} />
 
       {authOpen && (
         <div

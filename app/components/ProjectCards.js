@@ -1,9 +1,15 @@
 'use client';
 
 // Kartu proyek tersimpan. Data berasal dari /api/projects.
-export default function ProjectCards({ projects, onOpen, onDelete }) {
+export default function ProjectCards({ projects, hasFilter, onOpen, onDelete }) {
   if (projects.length === 0) {
-    return <div className="empty">Belum ada proyek tersimpan. Analisis kode lalu pilih "Simpan sebagai proyek".</div>;
+    return (
+      <div className="empty">
+        {hasFilter
+          ? 'Tidak ada proyek yang cocok dengan pencarian atau filter.'
+          : 'Belum ada proyek tersimpan. Analisis kode lalu pilih "Simpan sebagai proyek".'}
+      </div>
+    );
   }
   return (
     <div className="proj-grid">

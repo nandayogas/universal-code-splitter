@@ -1,47 +1,73 @@
-import { Logo, GithubMark } from './Brand.js';
+'use client';
+import { GithubMark, Logo } from './Brand.js';
+import Icon from './Icons.js';
 
-// Navigasi atas. Semua aksi di sini terhubung ke fungsi yang sudah ada.
-export default function TopNav({ online, user, gh, onOpenAuth, onLogout, onDisconnectGh }) {
+// Navbar atas: hamburger, pencarian global (Ctrl+K), status server, GitHub, dan profil.
+export default function TopNav({
+  online, user, gh, onToggleSidebar, onOpenPalette, onOpenAuth,
+  profileOpen, setProfileOpen, onGoSettings, onLogout,
+}) {
+  const statusCls = online === null ? '' : online ? 'on' : 'off';
+  const statusTxt = online === null ? 'MEMERIKSA' : online ? 'SYSTEM ONLINE' : 'OFFLINE';
+
   return (
-    <header className="topnav">
-      <div className="brand">
-        <Logo />
-        <span className="brand-name">UNIVERSAL CODE SPLITTER STUDIO</span>
-        <span className={'status-pill ' + (online === null ? '' : online ? 'on' : 'off')}>
-          <i />
-          {online === null ? 'MEMERIKSA' : online ? 'SYSTEM ONLINE' : 'OFFLINE'}
-        </span>
+    <header className="topbar">
+      <button className="icon-btn" aria-label="Buka atau ciutkan menu" onClick={onToggleSidebar}>
+        <Icon name="menu" />
+      </button>
+      <div className="mobile-brand">
+        <Logo size={22} />
+        <span>UCS</span>
       </div>
 
-      <div className="navright">
-        <a className="navlink hide-sm" href="#panduan">Dokumentasi</a>
-        <a className="navlink" href="#proyek">Proyek Saya</a>
+      <button className="search-trigger" onClick={onOpenPalette} aria-label="Cari (Ctrl+K)">
+        <Icon name="search" size={16} />
+        <span className="dim">Cari proyek, menu, atau aksi…</span>
+        <kbd>Ctrl K</kbd>
+      </button>
 
-        {gh.configured === false ? (
-          <span className="ghstate dim">GitHub belum diatur</span>
-        ) : user && gh.connected ? (
+      <div className="topbar-right">
+        <span className={'status-pill ' + statusCls}>
+          <i />
+          {statusTxt}
+        </span>
+
+        {gh.configured === false ? null : user && gh.connected ? (
           <span className="ghstate">
             <GithubMark size={14} />
             <b>@{gh.login}</b>
-            <button className="btn sm ghost" onClick={onDisconnectGh}>Putuskan</button>
           </span>
-        ) : (
-          <a
-            className="btn sm gh"
-            href={user ? '/api/github/connect' : undefined}
-            onClick={user ? undefined : (e) => { e.preventDefault(); onOpenAuth(); }}
-          >
+        ) : user && gh.configured ? (
+          <a className="btn sm gh" href="/api/github/connect">
             <GithubMark size={14} />
             Hubungkan GitHub
           </a>
-        )}
+        ) : null}
 
         {user ? (
-          <span className="usermeta">
-            <span className="avatar" title={user.email}>{user.email[0].toUpperCase()}</span>
-            <span className="hide-sm">{user.email}</span>
-            <button className="btn sm ghost" onClick={onLogout}>Keluar</button>
-          </span>
+          <div className="profile">
+            <button
+              className="icon-btn profile-btn"
+              aria-label="Menu akun"
+              aria-expanded={profileOpen}
+              onClick={() => setProfileOpen(!profileOpen)}
+            >
+              <span className="avatar">{user.email[0].toUpperCase()}</span>
+            </button>
+            {profileOpen && (
+              <>
+                <div className="menu-scrim" onClick={() => setProfileOpen(false)} />
+                <div className="menu" role="menu">
+                  <div className="menu-head">
+                    <b>{user.email}</b>
+                    {gh.connected && <span className="muted">GitHub: @{gh.login}</span>}
+                  </div>
+                  <button role="menuitem" onClick={onGoSettings}>Pengaturan</button>
+                  <button role="menuitem" onClick={() => { setProfileOpen(false); onLogout(); }}>Keluar</button>
+                </div>
+              </>
+            )}
+          </div>
         ) : (
           <button className="btn sm" onClick={onOpenAuth}>Masuk</button>
         )}
