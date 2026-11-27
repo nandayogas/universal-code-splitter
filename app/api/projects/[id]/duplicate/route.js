@@ -2,6 +2,7 @@ export const dynamic = 'force-dynamic';
 import { NextResponse } from 'next/server';
 import { db } from '../../../../../lib/db.js';
 import { currentUser } from '../../../../../lib/auth.js';
+import { logActivity } from '../../../../../lib/activity.js';
 
 // Salin proyek milik pengguna yang sedang login. Isi tidak diubah.
 export async function POST(_req, { params }) {
@@ -16,6 +17,7 @@ export async function POST(_req, { params }) {
       FROM projects WHERE id = ${id} AND user_id = ${u.id}
       RETURNING id, name, mode, updated_at`;
     if (!rows.length) return NextResponse.json({ error: 'Proyek tidak ditemukan.' }, { status: 404 });
+    await logActivity(u.id, 'duplicate', 'Duplikat: ' + rows[0].name, {});
     return NextResponse.json({ project: rows[0] }, { status: 201 });
   } catch (err) {
     console.error(err);

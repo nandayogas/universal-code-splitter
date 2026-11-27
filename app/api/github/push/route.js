@@ -2,6 +2,7 @@ export const dynamic = 'force-dynamic';
 import { NextResponse } from 'next/server';
 import { currentUser } from '../../../../lib/auth.js';
 import { getAccessToken } from '../../../../lib/github.js';
+import { logActivity } from '../../../../lib/activity.js';
 import {
   gh, NAME_RE, validBranch, cleanFolder, validFiles, blobSha, encBranch, branchHead, httpError,
 } from '../../../../lib/github-api.js';
@@ -118,6 +119,12 @@ export async function POST(req) {
       throw httpError(502, 'GitHub belum mengonfirmasi commit. Periksa repositori secara manual.');
     }
 
+    await logActivity(u.id, 'github_push', `Push ke ${owner}/${name} (${targetBranch})`, {
+      commitSha: newCommit.sha,
+      uploaded: changed.length,
+      commitUrl: newCommit.html_url,
+      branch: targetBranch,
+    });
     return NextResponse.json({
       status: 'pushed',
       commitSha: newCommit.sha,

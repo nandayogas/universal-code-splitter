@@ -2,6 +2,7 @@ export const dynamic = 'force-dynamic';
 import { NextResponse } from 'next/server';
 import { db } from '../../../lib/db.js';
 import { currentUser } from '../../../lib/auth.js';
+import { logActivity } from '../../../lib/activity.js';
 
 const MAX_CHARS = 4 * 1024 * 1024;
 
@@ -52,6 +53,7 @@ export async function POST(req) {
         ${JSON.stringify(body.original)}::jsonb,
         ${JSON.stringify(notes)}::jsonb)
       RETURNING id, name, mode, updated_at`;
+    await logActivity(u.id, 'project', 'Proyek dibuat: ' + name, { mode: String(body.mode || 'single'), files: body.files.length });
     return NextResponse.json({ project }, { status: 201 });
   } catch (err) {
     console.error(err);

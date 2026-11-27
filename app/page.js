@@ -129,6 +129,11 @@ const GH_MESSAGES = {
   error: 'Terjadi kesalahan saat menghubungkan GitHub.',
 };
 
+const ACTIVITY_LABEL = {
+  split: 'SPLIT', download: 'UNDUH', project: 'PROYEK', save: 'SIMPAN',
+  rename: 'NAMA', duplicate: 'SALIN', delete: 'HAPUS', github_push: 'GITHUB',
+};
+
 const INPUT_LANG = { html: 'html', css: 'css', js: 'javascript', ts: 'typescript', py: 'python', txt: 'plaintext' };
 
 const VIEWPORTS = {
@@ -172,6 +177,7 @@ export default function Home() {
   const [pq, setPq] = useState('');
   const [modeFilter, setModeFilter] = useState('');
   const [sortBy, setSortBy] = useState('new');
+  const [activity, setActivity] = useState([]);
 
   const validation = useMemo(() => (result ? validateProject(result) : []), [result]);
   const preview = useMemo(() => (result ? buildPreview(result.files) : null), [result]);
@@ -200,6 +206,7 @@ export default function Home() {
           setUser(d.user);
           loadList();
           loadGh();
+          loadActivity();
         }
       } catch {
         setOnline(false);
@@ -271,6 +278,7 @@ export default function Home() {
       setDraft(sp.files.get(first));
       setTab('analysis');
       say(`Selesai: ${sp.files.size} file, mode ${sp.mode}.`);
+      record('split', `Analisis & split: ${sp.files.size} file (${sp.mode})`, { files: sp.files.size, mode: sp.mode });
       scrollToWorkspace();
     } catch (e) {
       say(e.message, true);
@@ -373,6 +381,7 @@ export default function Home() {
     if (!name) return;
     download(buildZip(entries), name.replace(/[^\w.-]+/g, '-') + '.zip', 'application/zip');
     say('ZIP diunduh: ' + name + '.zip');
+    record('download', 'ZIP diunduh: ' + name + '.zip', { files: entries.length });
   }
 
   function downloadOriginal() {
@@ -380,10 +389,12 @@ export default function Home() {
     if (result.origMap.size === 1) {
       const [n, t] = [...result.origMap][0];
       download(enc.encode(t), n.split('/').pop(), 'text/plain');
+      record('download', 'Berkas asli diunduh: ' + n.split('/').pop(), { files: 1 });
       return;
     }
     const entries = [...result.origMap].map(([p, c]) => ({ name: p, data: enc.encode(c) }));
     download(buildZip(entries), 'original.zip', 'application/zip');
+    record('download', 'Berkas asli diunduh (ZIP)', { files: entries.length });
   }
 
   function openPreviewTab() {
@@ -397,6 +408,24 @@ export default function Home() {
     e.preventDefault();
     setDragOver(false);
     if (e.dataTransfer.files?.length) setUploads([...e.dataTransfer.files]);
+  }
+
+  // ---- Riwayat aktivitas ----
+  async function loadActivity() {
+    try {
+      const d = await api('/api/activity?limit=50');
+      setActivity(d.activity);
+    } catch {
+      /* abaikan: daftar tetap seperti sebelumnya */
+    }
+  }
+
+  // Hanya untuk aksi browser (analisis dan unduhan). Aksi server dicatat oleh server.
+  function record(type, title, detail = {}) {
+    if (!user) return;
+    api('/api/activity', { method: 'POST', body: JSON.stringify({ type, title, detail }) })
+      .then(loadActivity)
+      .catch(() => {});
   }
 
   // ---- Navigasi ----
@@ -463,6 +492,7 @@ export default function Home() {
       say('Berhasil masuk sebagai ' + d.user.email);
       loadList();
       loadGh();
+      loadActivity();
     } catch (err) {
       setAuthErr(err.message);
     }
@@ -472,6 +502,7 @@ export default function Home() {
     await api('/api/auth/logout', { method: 'POST' }).catch(() => {});
     setUser(null);
     setProjects([]);
+    setActivity([]);
     setGh({ configured: gh.configured, connected: false, login: null });
     say('Anda sudah keluar.');
   }
@@ -993,6 +1024,30 @@ export default function Home() {
                 onDelete={deleteProject}
               />
             </>
+          )}
+        </section>
+
+        <section className="section" id="aktivitas">
+          <div className="section-head">
+            <h2>Riwayat Aktivitas</h2>
+            {user && <button className="btn sm" onClick={loadActivity}>Muat ulang</button>}
+          </div>
+          {!user ? (
+            <div className="empty">Masuk untuk melihat riwayat aktivitas Anda.</div>
+          ) : activity.length === 0 ? (
+            <div className="empty">Belum ada aktivitas. Analisis, unduhan, dan perubahan proyek akan muncul di sini.</div>
+          ) : (
+            <div className="card activity">
+              {activity.map((a) => (
+                <div className="act" key={a.id}>
+                  <span className={'act-type t-' + a.type}>{ACTIVITY_LABEL[a.type] || a.type.toUpperCase()}</span>
+                  <div className="act-body">
+                    <span>{a.title}</span>
+                    <span className="dim act-time">{new Date(a.created_at).toLocaleString('id-ID')}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
           )}
         </section>
 

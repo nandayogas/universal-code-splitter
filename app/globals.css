@@ -449,3 +449,18 @@ pre {
 /* ---------- Monaco ---------- */
 .editor-shell.mono { display: block; height: var(--editor-h); }
 .mono-loading { height: 100%; display: grid; place-items: center; color: var(--muted); font-size: 13px; background: var(--bg); }
+
+/* ---------- Riwayat aktivitas ---------- */
+.activity { padding: 0; }
+.act { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-bottom: 1px solid var(--border); }
+.act:last-child { border-bottom: 0; }
+.act-type {
+  flex-shrink: 0; min-width: 66px; padding: 5px 6px; text-align: center;
+  font: 700 10px/1 var(--mono); letter-spacing: .08em;
+  background: var(--card-hi); color: var(--muted); border-radius: 4px;
+}
+.act-type.t-split { color: var(--ok); }
+.act-type.t-github_push { color: var(--accent); }
+.act-type.t-delete { color: var(--err); }
+.act-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 13px; word-break: break-word; }
+.act-time { font-size: 12px; }
