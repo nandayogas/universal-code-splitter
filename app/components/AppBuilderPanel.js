@@ -2,16 +2,36 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  PROPS, TYPES, TEMPLATES, LIMITS, BLUEPRINT_FILE, templateBlueprint, createNode, findNode,
-  updateProps, removeNode, insertNode, moveNode, cloneWithNewIds, countNodes, normalizeBlueprint,
+  PROPS, TYPES, TEMPLATES, LIMITS, BLUEPRINT_FILE, THEME_DEFAULT, templateBlueprint, createNode, findNode,
+  updateProps, removeNode, insertNode, moveNode, moveNodeTo, placeAt, cloneWithNewIds, countNodes, normalizeBlueprint,
 } from '../../lib/app-builder.js';
+import { prepareImport } from '../../lib/app-builder-import.js';
 import { buildPreview } from '../../lib/splitter.js';
 import { buildZip } from '../../lib/zip.js';
+import { readZip } from '../../lib/unzip.js';
 
 const VIEWPORTS = { desktop: '100%', tablet: '768px', mobile: '375px' };
 const VIEW_LABEL = { desktop: 'Desktop', tablet: 'Tablet', mobile: 'Mobile' };
 const MODE_LABEL = { visual: 'Visual', code: 'Code', hybrid: 'Hybrid' };
 const CONFIRM_OVERWRITE = 'Kode sudah diedit manual. Membuat ulang dari desain akan menimpa edit kode. Lanjutkan?';
+const CONFIRM_IMPORT = 'Impor akan mengganti desain dan kode yang sedang dikerjakan. Lanjutkan?';
+const MIME_TYPE = 'application/x-ab-type';
+const MIME_NODE = 'application/x-ab-node';
+
+function hasDragKind(e, mime) {
+  return Array.from(e.dataTransfer?.types || []).includes(mime);
+}
+
+// Posisi jatuh relatif terhadap baris: tepi atas = sebelum, tepi bawah = sesudah,
+// tengah = di dalam (hanya untuk container). Non-container dibagi dua di tengah.
+function dropWhere(e, container) {
+  const r = e.currentTarget.getBoundingClientRect();
+  const y = (e.clientY - r.top) / Math.max(r.height, 1);
+  if (y < 0.25) return 'before';
+  if (y > 0.75) return 'after';
+  if (container) return 'inside';
+  return y < 0.5 ? 'before' : 'after';
+}
 
 // Mencari id induk sebuah node. null = root, undefined = tidak ditemukan.
 function parentIdOf(list, id, parent = null) {
@@ -49,8 +69,12 @@ export default function AppBuilderPanel({ user, membership, onLogin }) {
   const [projectId, setProjectId] = useState(null);
   const [projectName, setProjectName] = useState('');
   const [saved, setSaved] = useState([]);
+  const [dragOver, setDragOver] = useState(null);
+  const [importInfo, setImportInfo] = useState(null);
   const reqRef = useRef(0);
   const timerRef = useRef(null);
+  const importRef = useRef(null);
+  const eff = bp.imported ? 'code' : mode; // proyek impor hanya punya mode Code
 
   const preview = useMemo(() => (files.length ? buildPreview(new Map(files)) : null), [files]);
   const selNode = sel ? findNode(bp.components, sel) : null;
@@ -70,6 +94,7 @@ export default function AppBuilderPanel({ user, membership, onLogin }) {
   }
 
   async function generateNow(next) {
+    if (next.imported) return; // proyek impor tidak dibuat ulang dari desain
     const id = ++reqRef.current;
     try {
       const r = await fetch('/api/app-builder/generate', {
@@ -92,6 +117,10 @@ export default function AppBuilderPanel({ user, membership, onLogin }) {
 
   // Satu-satunya jalur untuk mengubah blueprint. Melindungi edit kode manual dari tertimpa tanpa sepengetahuan pengguna.
   function commit(next) {
+    if (bp.imported) {
+      setError('Proyek impor hanya bisa diedit di mode Code.');
+      return false;
+    }
     if (codeDirty && !window.confirm(CONFIRM_OVERWRITE)) return false;
     setBp(next);
     setCodeDirty(false);
@@ -106,6 +135,8 @@ export default function AppBuilderPanel({ user, membership, onLogin }) {
     setProjectId(null);
     setProjectName('');
     setSel(null);
+    setImportInfo(null);
+    if (bp.imported) setMode('visual');
     if (codeDirty) setCodeDirty(false);
     setBp(next);
     setCodeDirty(false);
@@ -143,6 +174,58 @@ export default function AppBuilderPanel({ user, membership, onLogin }) {
     if (commit({ ...bp, components: insertNode(bp.components, pid ?? null, copy) })) setSel(copy.id);
   }
 
+  // Drag-and-drop desktop. Di layar sentuh tetap dipakai tombol naik/turun di bawah pohon.
+  function applyPlacement(result, okText, newId) {
+    if (!result.ok) {
+      setError(result.reason);
+      return;
+    }
+    if (commit({ ...bp, components: result.list })) {
+      setError('');
+      setNotice(okText);
+      if (newId) setSel(newId);
+    }
+  }
+
+  function placeDropped(e, targetId, where) {
+    const type = e.dataTransfer.getData(MIME_TYPE);
+    const nodeId = e.dataTransfer.getData(MIME_NODE);
+    if (type && TYPES[type]) {
+      const node = createNode(type);
+      applyPlacement(placeAt(bp.components, node, targetId, where), TYPES[type].label + ' ditambahkan.', node.id);
+    } else if (nodeId) {
+      applyPlacement(moveNodeTo(bp.components, nodeId, targetId, where), 'Komponen dipindahkan.');
+    }
+  }
+
+  function onRowDragOver(e, n) {
+    if (!hasDragKind(e, MIME_TYPE) && !hasDragKind(e, MIME_NODE)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    e.dataTransfer.dropEffect = hasDragKind(e, MIME_TYPE) ? 'copy' : 'move';
+    setDragOver({ id: n.id, where: dropWhere(e, TYPES[n.type].container) });
+  }
+
+  function onRowDrop(e, n) {
+    e.preventDefault();
+    e.stopPropagation();
+    const where = dropWhere(e, TYPES[n.type].container);
+    setDragOver(null);
+    placeDropped(e, n.id, where);
+  }
+
+  function onTreeDragOver(e) {
+    if (!hasDragKind(e, MIME_TYPE) && !hasDragKind(e, MIME_NODE)) return;
+    e.preventDefault();
+    setDragOver({ id: null, where: 'root' });
+  }
+
+  function onTreeDrop(e) {
+    e.preventDefault();
+    setDragOver(null);
+    placeDropped(e, null, 'after');
+  }
+
   function deleteSel() {
     if (!sel) return;
     if (commit({ ...bp, components: removeNode(bp.components, sel) })) setSel(null);
@@ -161,7 +244,7 @@ export default function AppBuilderPanel({ user, membership, onLogin }) {
       const r = await fetch('/api/app-builder/build', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(codeDirty ? { blueprint: bp, files } : { blueprint: bp }),
+        body: JSON.stringify(codeDirty || bp.imported ? { blueprint: bp, files } : { blueprint: bp }),
       });
       const d = await r.json().catch(() => ({}));
       setLog(d.log || []);
@@ -180,6 +263,42 @@ export default function AppBuilderPanel({ user, membership, onLogin }) {
 
   function payloadFiles() {
     return [...files.filter(([p]) => p !== BLUEPRINT_FILE), [BLUEPRINT_FILE, JSON.stringify(bp, null, 2)]];
+  }
+
+  // Impor ZIP: berkas dibaca dan diperiksa di browser, lalu menjadi proyek kode saja.
+  async function importZip(file) {
+    if (!file) return;
+    if ((bp.components.length || codeDirty || files.length) && !window.confirm(CONFIRM_IMPORT)) {
+      if (importRef.current) importRef.current.value = '';
+      return;
+    }
+    setBusy('import');
+    setError('');
+    try {
+      const { entries } = await readZip(await file.arrayBuffer());
+      const res = prepareImport(entries);
+      if (!res.ok) {
+        setError(res.errors.join(' '));
+        return;
+      }
+      const name = file.name.replace(/\.zip$/i, '').replace(/[^\w .-]+/g, '-').trim().slice(0, LIMITS.maxName) || 'Proyek Impor';
+      setBp({ name, theme: { ...THEME_DEFAULT }, components: [], imported: true });
+      setFiles(res.files);
+      setCodeDirty(false);
+      setProjectId(null);
+      setProjectName('');
+      setSel(null);
+      setMode('code');
+      setReport(null);
+      setLog([]);
+      setImportInfo({ skipped: res.skipped, warnings: res.warnings });
+      setNotice(`Diimpor ${res.files.length} berkas.`);
+    } catch (err) {
+      setError(err?.message || 'Gagal membaca berkas ZIP.');
+    } finally {
+      setBusy('');
+      if (importRef.current) importRef.current.value = '';
+    }
   }
 
   async function saveProject() {
@@ -240,6 +359,8 @@ export default function AppBuilderPanel({ user, membership, onLogin }) {
         return;
       }
       setBp(norm.blueprint);
+      if (norm.blueprint.imported) setMode('code');
+      setImportInfo(null);
       setFiles((p.files || []).filter(([path]) => path !== BLUEPRINT_FILE));
       setCodeDirty(false);
       setProjectId(p.id);
@@ -297,9 +418,15 @@ export default function AppBuilderPanel({ user, membership, onLogin }) {
     return list.map((n) => (
       <div key={n.id}>
         <button
-          className={'ab-node' + (sel === n.id ? ' ab-on' : '')}
+          className={'ab-node' + (sel === n.id ? ' ab-on' : '') + (dragOver && dragOver.id === n.id ? ' ab-drop-' + dragOver.where : '')}
           style={{ paddingLeft: 10 + depth * 14 }}
           onClick={() => setSel(n.id)}
+          draggable
+          onDragStart={(e) => { e.dataTransfer.setData(MIME_NODE, n.id); e.dataTransfer.effectAllowed = 'move'; }}
+          onDragEnd={() => setDragOver(null)}
+          onDragOver={(e) => onRowDragOver(e, n)}
+          onDragLeave={() => setDragOver(null)}
+          onDrop={(e) => onRowDrop(e, n)}
         >
           {labelOf(n)}
         </button>
@@ -360,19 +487,33 @@ export default function AppBuilderPanel({ user, membership, onLogin }) {
       <div className="msg">Palet komponen</div>
       <div className="ab-palette">
         {Object.entries(TYPES).map(([type, spec]) => (
-          <button key={type} className="btn sm" onClick={() => addComponent(type)} aria-label={'Tambah ' + spec.label}>
+          <button
+            key={type}
+            className="btn sm ab-drag"
+            draggable
+            onDragStart={(e) => { e.dataTransfer.setData(MIME_TYPE, type); e.dataTransfer.effectAllowed = 'copy'; }}
+            onClick={() => addComponent(type)}
+            aria-label={'Tambah ' + spec.label}
+          >
             + {spec.label}
           </button>
         ))}
       </div>
       <p className="hint">
         {selNode && TYPES[selNode.type].container
-          ? 'Komponen baru akan masuk ke dalam ' + TYPES[selNode.type].label + ' yang dipilih.'
-          : 'Komponen baru ditambahkan di akhir halaman.'}
+          ? 'Tombol palet akan memasukkan komponen ke dalam ' + TYPES[selNode.type].label + ' yang dipilih. '
+          : 'Tombol palet menambahkan komponen di akhir halaman. '}
+        Di desktop, seret komponen ke struktur: tepi atas atau bawah baris untuk menaruh sebelum atau sesudahnya,
+        tengah container untuk memasukkannya ke dalam. Di layar sentuh gunakan tombol Naik dan Turun.
       </p>
 
       <div className="msg" style={{ marginTop: 12 }}>Struktur ({total}/{LIMITS.maxNodes})</div>
-      <div className="ab-tree">
+      <div
+        className="ab-tree"
+        onDragOver={onTreeDragOver}
+        onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setDragOver(null); }}
+        onDrop={onTreeDrop}
+      >
         {bp.components.length === 0
           ? <div className="empty">Belum ada komponen. Tambahkan dari palet.</div>
           : renderTree(bp.components, 0)}
@@ -404,6 +545,13 @@ export default function AppBuilderPanel({ user, membership, onLogin }) {
     <div className="card ab-code">
       <div className="msg">Kode hasil generate. Edit di sini bersifat manual.</div>
       {files.length === 0 && <div className="empty">Belum ada kode. Ubah desain untuk membuat kode.</div>}
+      {importInfo && importInfo.warnings.map((w) => <p key={w} className="hint">{w}</p>)}
+      {importInfo && importInfo.skipped.length > 0 && (
+        <details className="ab-skipped">
+          <summary className="hint">{importInfo.skipped.length} berkas dilewati</summary>
+          {importInfo.skipped.map((s) => <div key={s} className="hint">{s}</div>)}
+        </details>
+      )}
       {files.map(([path, content]) => (
         <div key={path} className="ab-file">
           <div className="msg">{path}</div>
@@ -416,7 +564,7 @@ export default function AppBuilderPanel({ user, membership, onLogin }) {
           />
         </div>
       ))}
-      {codeDirty && (
+      {codeDirty && !bp.imported && (
         <div className="row">
           <span className="msg">Kode sudah diedit manual.</span>
           <span className="grow" />
@@ -429,7 +577,7 @@ export default function AppBuilderPanel({ user, membership, onLogin }) {
   );
 
   const previewPanel = (
-    <div className={'card ab-preview' + (mode === 'hybrid' ? ' ab-full' : '')}>
+    <div className={'card ab-preview' + (eff === 'hybrid' ? ' ab-full' : '')}>
       <div className="row" style={{ marginTop: 0 }}>
         <div className="seg" role="group" aria-label="Ukuran pratinjau">
           {Object.keys(VIEWPORTS).map((k) => (
@@ -437,7 +585,7 @@ export default function AppBuilderPanel({ user, membership, onLogin }) {
           ))}
         </div>
         <span className="grow" />
-        <button className="btn sm" onClick={() => generateNow(bp)}>Muat ulang</button>
+        {!bp.imported && <button className="btn sm" onClick={() => generateNow(bp)}>Muat ulang</button>}
       </div>
       {preview
         ? <iframe title="Pratinjau aplikasi" sandbox="" className="ab-frame" style={{ width: VIEWPORTS[vp] }} srcDoc={preview} />
@@ -480,8 +628,8 @@ export default function AppBuilderPanel({ user, membership, onLogin }) {
       <div className="card">
         <div className="row" style={{ marginTop: 0 }}>
           <div className="seg" role="group" aria-label="Mode kerja">
-            {Object.keys(MODE_LABEL).map((k) => (
-              <button key={k} className={mode === k ? 'on' : ''} onClick={() => setMode(k)}>{MODE_LABEL[k]}</button>
+            {Object.keys(bp.imported ? { code: 1 } : MODE_LABEL).map((k) => (
+              <button key={k} className={eff === k ? 'on' : ''} onClick={() => setMode(k)}>{MODE_LABEL[k]}</button>
             ))}
           </div>
           <span className="grow" />
@@ -491,7 +639,24 @@ export default function AppBuilderPanel({ user, membership, onLogin }) {
           {Object.entries(TEMPLATES).map(([key, t]) => (
             <button key={key} className="btn sm" onClick={() => loadTemplate(key)}>Templat: {t.label}</button>
           ))}
+          <button className="btn sm" onClick={() => importRef.current?.click()} disabled={busy === 'import'}>
+            {busy === 'import' ? 'Membaca ZIP…' : 'Impor ZIP'}
+          </button>
+          <input
+            ref={importRef}
+            type="file"
+            accept=".zip,application/zip"
+            hidden
+            aria-label="Pilih berkas ZIP untuk diimpor"
+            onChange={(e) => importZip(e.target.files?.[0])}
+          />
         </div>
+        {bp.imported && (
+          <p className="hint" style={{ marginTop: 8 }}>
+            Proyek impor: hanya mode Code. Desain visual tidak dibuat dari kode yang sudah ada.
+            Build di sini memeriksa berkas statis (HTML dan CSS).
+          </p>
+        )}
         {saved.length > 0 && (
           <div className="ab-saved">
             <div className="msg">Proyek App Builder tersimpan</div>
@@ -507,8 +672,8 @@ export default function AppBuilderPanel({ user, membership, onLogin }) {
       </div>
 
       <div className={'ab-grid ab-' + mode}>
-        {mode !== 'code' && designPanel}
-        {mode !== 'visual' && codePanel}
+        {eff !== 'code' && designPanel}
+        {eff !== 'visual' && codePanel}
         {previewPanel}
       </div>
     </div>

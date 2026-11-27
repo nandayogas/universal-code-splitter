@@ -8,7 +8,7 @@ From Code to Complete Application. Aplikasi Next.js untuk memisahkan kode, menge
 |---|---|---|
 | 1 | Dashboard, akun, membership, desain utama | Selesai: Upgrade Page, Membership Dashboard, Feature Gate |
 | 2 | Advanced Code Splitter dan Project Management | Selesai: batch, aturan kustom, analisis dependency, panel UI (PRO). Project Management (ganti nama, duplikat, hapus, cari, filter, urut) sudah ada |
-| 3 | App Builder dan Workspace Designer | Selesai: App Builder untuk aplikasi web statis (Visual, Code, Hybrid, build, simpan, ZIP). Workspace Designer sudah ada. Drag-and-drop di desktop dan impor proyek ke App Builder belum |
+| 3 | App Builder dan Workspace Designer | Selesai: App Builder untuk aplikasi web statis (Visual, Code, Hybrid, build, simpan, ZIP), drag-and-drop di desktop, dan impor ZIP ke App Builder (mode Code). Workspace Designer sudah ada |
 | 4 | CODE DNA dan Project Explorer | Belum |
 | 5 | Web Crawler dan Developer Tools | Belum |
 | 6 | GitHub lanjutan, backend, export, testing | Sebagian (hubungkan GitHub dan push sudah ada) |
@@ -32,7 +32,9 @@ From Code to Complete Application. Aplikasi Next.js untuk memisahkan kode, menge
 - Sinkronisasi hanya satu arah: desain menghasilkan kode. Edit kode manual tidak dikembalikan ke desain. Jika kode sudah diedit lalu desain diubah, aplikasi meminta konfirmasi sebelum menimpa kode.
 - Build membuat dan memeriksa HTML dan CSS statis dengan mesin validasi Code Splitter. Belum ada bundler React atau Next.js, sehingga APK, aplikasi desktop, dan kode JavaScript komponen tidak dijalankan.
 - Komponen: Button, Text, Image, Input, Card, Form, Navbar, Sidebar. Container bisa berisi komponen lain sampai kedalaman 4, dengan batas 200 komponen.
-- Kontrol naik/turun dan duplikat dipakai sebagai pengganti drag-and-drop, agar nyaman di Android.
+- Drag-and-drop di desktop: seret komponen dari palet atau seret baris di struktur. Tepi atas dan bawah baris menaruh komponen sebelum atau sesudah, tengah container memasukkannya ke dalam. Aturan batas kedalaman dan jumlah komponen tetap berlaku (`moveNodeTo` dan `placeAt` di `lib/app-builder.js`).
+- Kontrol naik/turun dan duplikat tetap ada sebagai pengganti di layar sentuh (Android), karena drag-and-drop HTML5 tidak andal di sana.
+- Impor ZIP (`lib/app-builder-import.js`): berkas dibaca di browser, folder pembungkus tunggal dibuang, `node_modules`, `.git`, berkas biner, dan path tidak aman dilewati dan dilaporkan. Proyek impor ditandai `imported: true` di blueprint, hanya punya mode Code, dan tidak pernah dibuat ulang dari desain. Server menolak generate dan build dari desain untuk proyek ini.
 
 ## Membership dan Feature Gate
 

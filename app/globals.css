@@ -676,6 +676,12 @@ pre {
 .ab-node { display: block; width: 100%; text-align: left; background: none; border: 0; border-radius: 6px; padding: 6px 8px; font-size: 13px; color: var(--text); }
 .ab-node:hover { background: var(--card-hi); }
 .ab-node.ab-on { background: var(--card-hi); box-shadow: inset 0 0 0 1px var(--accent); }
+.ab-node[draggable="true"] { cursor: grab; }
+.ab-node.ab-drop-before { box-shadow: inset 0 2px 0 0 var(--accent); }
+.ab-node.ab-drop-after { box-shadow: inset 0 -2px 0 0 var(--accent); }
+.ab-node.ab-drop-inside { background: var(--card-hi); box-shadow: inset 0 0 0 2px var(--accent); }
+.ab-drag[draggable="true"] { cursor: grab; }
+.ab-skipped { margin-top: 6px; }
 .ab-selbar { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .ab-field { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; }
 .ab-field .field { width: 100%; }

@@ -21,6 +21,10 @@ export async function POST(req) {
     return NextResponse.json({ error: 'Blueprint tidak valid.', code: 'INVALID_BLUEPRINT', errors: norm.errors }, { status: 400 });
   }
 
+  // Proyek impor tidak punya desain. Kodenya tidak boleh diganti dengan hasil generate kosong.
+  if (norm.blueprint.imported) {
+    return NextResponse.json({ error: 'Proyek impor hanya berisi kode dan tidak dibuat ulang dari desain.', code: 'IMPORTED_PROJECT' }, { status: 400 });
+  }
   const files = [...generateFiles(norm.blueprint)];
   return NextResponse.json({ name: norm.blueprint.name, files });
 }

@@ -28,12 +28,15 @@ export async function POST(req) {
 
   // Jika pengguna sudah mengedit kode manual (mode Code/Hybrid), yang diperiksa adalah kode itu,
   // bukan hasil generate ulang. Dengan begitu laporan sesuai dengan file yang akan diunduh.
-  const edited = Array.isArray(body.files) && body.files.length > 0 && body.files.length <= 20
+  const edited = Array.isArray(body.files) && body.files.length > 0 && body.files.length <= (norm.blueprint.imported ? 300 : 20)
     && body.files.every((p) => Array.isArray(p) && p.length === 2 && typeof p[0] === 'string' && typeof p[1] === 'string');
   let files;
   if (edited) {
     files = new Map(body.files);
     log.push({ level: 'info', text: 'Memeriksa kode yang diedit manual.' });
+  } else if (norm.blueprint.imported) {
+    log.push({ level: 'error', text: 'Build dihentikan: proyek impor tidak punya desain. Kirim berkas kodenya.' });
+    return NextResponse.json({ ok: false, log, errors: ['Proyek impor tidak punya desain.'], code: 'IMPORTED_PROJECT' }, { status: 400 });
   } else {
     files = generateFiles(norm.blueprint);
     for (const [path, content] of files) {
