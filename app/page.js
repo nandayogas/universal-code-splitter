@@ -654,6 +654,7 @@ export default function Home() {
           collapsed={collapsed}
           active={activeNav}
           user={user}
+          online={online}
           onNavigate={navigate}
           onClose={() => setSidebarOpen(false)}
           onToggleCollapse={toggleSidebar}

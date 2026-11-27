@@ -4,7 +4,7 @@ import Icon from './Icons.js';
 
 // Menu utama. Setiap item menunjuk ke bagian halaman yang benar-benar ada.
 export const NAV = [
-  { id: 'beranda', label: 'Beranda', icon: 'home', target: 'top' },
+  { id: 'beranda', label: 'Dashboard', icon: 'home', target: 'top' },
   { id: 'workspace', label: 'Workspace', icon: 'code', target: 'editor' },
   { id: 'proyek', label: 'Project Saya', icon: 'folder', target: 'proyek' },
   { id: 'github', label: 'Integrasi GitHub', icon: 'github', target: 'github' },
@@ -13,14 +13,16 @@ export const NAV = [
   { id: 'bantuan', label: 'Bantuan & Dokumentasi', icon: 'help', target: 'panduan' },
 ];
 
-export default function Sidebar({ collapsed, active, user, onNavigate, onClose, onToggleCollapse }) {
+export default function Sidebar({ collapsed, active, user, online, onNavigate, onClose, onToggleCollapse }) {
+  const name = user ? user.email.split('@')[0] : '';
   return (
     <aside className="sidebar" aria-label="Navigasi utama">
       <div className="sb-head">
-        <Logo size={30} />
+        <Logo size={34} />
         <div className="sb-brand">
-          <b>UCS</b>
-          <small>Universal Code Splitter</small>
+          <b>UNIVERSAL</b>
+          <b>CODE SPLITTER</b>
+          <small>Split • Analyze • Deploy</small>
         </div>
         <button className="icon-btn sb-close" aria-label="Tutup menu" onClick={onClose}>
           <Icon name="close" />
@@ -42,11 +44,19 @@ export default function Sidebar({ collapsed, active, user, onNavigate, onClose, 
       </nav>
 
       <div className="sb-foot">
-        {user && (
+        {user ? (
           <div className="sb-user" title={user.email}>
             <span className="avatar">{user.email[0].toUpperCase()}</span>
-            <span className="sb-label">{user.email}</span>
+            <div className="sb-who sb-label">
+              <b>{name}</b>
+              <small>
+                <i className={'dot ' + (online === null ? '' : online ? 'on' : 'off')} />
+                {online === null ? 'Memeriksa' : online ? 'Online' : 'Offline'}
+              </small>
+            </div>
           </div>
+        ) : (
+          <span className="sb-user sb-label muted">Belum masuk</span>
         )}
         <button
           className="icon-btn sb-collapse"

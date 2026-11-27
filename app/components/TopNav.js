@@ -8,7 +8,7 @@ export default function TopNav({
   profileOpen, setProfileOpen, onGoSettings, onLogout,
 }) {
   const statusCls = online === null ? '' : online ? 'on' : 'off';
-  const statusTxt = online === null ? 'MEMERIKSA' : online ? 'SYSTEM ONLINE' : 'OFFLINE';
+  const statusTxt = online === null ? 'Memeriksa' : online ? 'System Online' : 'Offline';
 
   return (
     <header className="topbar">
@@ -22,7 +22,7 @@ export default function TopNav({
 
       <button className="search-trigger" onClick={onOpenPalette} aria-label="Cari (Ctrl+K)">
         <Icon name="search" size={16} />
-        <span className="dim">Cari proyek, menu, atau aksi…</span>
+        <span className="dim">Cari proyek, menu, atau perintah…</span>
         <kbd>Ctrl K</kbd>
       </button>
 
@@ -31,6 +31,9 @@ export default function TopNav({
           <i />
           {statusTxt}
         </span>
+        <a className="icon-btn" href="#github" aria-label="Integrasi GitHub" title="Integrasi GitHub">
+          <GithubMark size={18} />
+        </a>
 
         {gh.configured === false ? null : user && gh.connected ? (
           <span className="ghstate">
