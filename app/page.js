@@ -19,6 +19,7 @@ import CodeMonaco, { monacoLangForFile, monacoLangForLabel } from './components/
 import StatCards from './components/StatCards.js';
 import Workspace from './components/Workspace.js';
 import IntroScreen from './components/IntroScreen.js';
+import Footer from './components/Footer.js';
 import RecentProjects from './components/RecentProjects.js';
 import ProjectCards from './components/ProjectCards.js';
 import GithubPush from './components/GithubPush.js';
@@ -1027,6 +1028,7 @@ export default function Home() {
           </div>
         </section>
           </main>
+          <Footer />
         </div>
       </div>
 
