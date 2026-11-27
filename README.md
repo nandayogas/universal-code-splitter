@@ -9,9 +9,9 @@ From Code to Complete Application. Aplikasi Next.js untuk memisahkan kode, menge
 | 1 | Dashboard, akun, membership, desain utama | Selesai: Upgrade Page, Membership Dashboard, Feature Gate |
 | 2 | Advanced Code Splitter dan Project Management | Selesai: batch, aturan kustom, analisis dependency, panel UI (PRO). Project Management (ganti nama, duplikat, hapus, cari, filter, urut) sudah ada |
 | 3 | App Builder dan Workspace Designer | Selesai: App Builder untuk aplikasi web statis (Visual, Code, Hybrid, build, simpan, ZIP), drag-and-drop di desktop, dan impor ZIP ke App Builder (mode Code). Workspace Designer sudah ada |
-| 4 | CODE DNA dan Project Explorer | Sebagian: CODE DNA selesai. Project Explorer (graf interaktif penuh, zoom, pan, seret node) belum |
-| 5 | Web Crawler dan Developer Tools | Belum |
-| 6 | GitHub lanjutan, backend, export, testing | Sebagian (hubungkan GitHub dan push sudah ada) |
+| 4 | CODE DNA dan Project Explorer | Selesai: CODE DNA dan Project Explorer (graf interaktif: zoom, pan, seret node, cari, filter, jalur, ekspor peta) |
+| 5 | Web Crawler dan Developer Tools | Selesai (PRO): Web Crawler Studio dan Developer Tools (diff, pencarian lintas file) |
+| 6 | GitHub lanjutan, backend, export, testing | Sebagian (hubungkan GitHub dan push sudah ada). Berikutnya: Advanced Export, GitHub pull dan sync, Cloud Backup |
 
 ## Yang sudah berfungsi
 
@@ -43,7 +43,16 @@ From Code to Complete Application. Aplikasi Next.js untuk memisahkan kode, menge
 - Hasil: entry point, graf hubungan, referensi rusak, named import yang tidak diekspor, dependency sirkular, file yatim, import dan fungsi yang tidak terpakai (perkiraan), dependency yang dipakai tapi tidak dideklarasi atau sebaliknya, file kompleks, blok kode duplikat, perkiraan urutan eksekusi.
 - Impact simulator dan trace jalur dihitung dari graf yang sama. Blueprint Markdown dibuat otomatis dan hanya memuat yang dianalisis.
 - Skor kesehatan 0–100: mulai dari 100, setiap indikator dikurangi jumlah temuan dikali bobot, sampai batas maksimal per indikator. Aturan lengkap ada di `SCORE_RULES`.
-- Keterbatasan: parser berbasis pola, jadi impor dinamis dengan variabel tidak bisa diikuti dan alur runtime tidak dipastikan. Graf di UI masih statis (belum ada zoom, pan, atau seret node). Alias seperti `@/` tidak diselesaikan tanpa konfigurasi.
+- Keterbatasan: parser berbasis pola, jadi impor dinamis dengan variabel tidak bisa diikuti dan alur runtime tidak dipastikan. Alias seperti `@/` tidak diselesaikan tanpa konfigurasi. Graf interaktif ada di Project Explorer.
+
+## Project Explorer (PRO)
+
+- Logika murni di `lib/project-explorer.js` (diuji di `test/project-explorer.test.js`). Route `app/api/project-explorer` memanggil `requireFeature('project_explorer')` di server, lalu memakai mesin analisis CODE DNA pada proyek tersimpan milik pengguna.
+- Semua titik adalah berkas proyek dan semua garis adalah impor atau referensi hasil analisis. Tidak ada data dekoratif.
+- Interaksi: zoom (roda mouse, cubit dua jari, tombol ＋ −), pan (seret latar), seret titik, klik titik untuk melihat mengimpor, diimpor oleh, dan referensi rusak, cari file, filter jenis file (entry, yatim, rusak), bahasa, jenis hubungan, dan folder, fokus tetangga 1–3 langkah, jalur impor antar dua file, tampilan folder, dan daftar temuan.
+- Tata letak gaya-tolak deterministik. Posisi hasil seretan tidak disimpan ke server.
+- Ekspor peta (sesuai filter yang sedang aktif): JSON, Mermaid, Markdown.
+- Batas: maksimal 300 titik ditampilkan (yang paling terhubung); persempit filter untuk melihat sisanya. Keterbatasan analisis sama dengan CODE DNA: statis, perkiraan, tanpa runtime trace.
 
 ## Membership dan Feature Gate
 

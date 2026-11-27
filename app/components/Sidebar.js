@@ -12,6 +12,7 @@ export const NAV = [
   { id: 'advanced', label: 'Advanced Splitter', icon: 'code', target: 'advanced' },
   { id: 'app-builder', label: 'App Builder', icon: 'code', target: 'app-builder' },
   { id: 'code-dna', label: 'CODE DNA', icon: 'code', target: 'code-dna' },
+  { id: 'project-explorer', label: 'Project Explorer', icon: 'search', target: 'project-explorer' },
   { id: 'web-crawler', label: 'Web Crawler Studio', icon: 'search', target: 'web-crawler' },
   { id: 'dev-tools', label: 'Developer Tools', icon: 'file', target: 'dev-tools' },
   { id: 'workspace-designer', label: 'Workspace Designer', icon: 'settings', target: 'workspace-designer' },

@@ -32,6 +32,7 @@ import WorkspaceDesignerPanel from './components/WorkspaceDesignerPanel.js';
 import AppBuilderPanel from './components/AppBuilderPanel.js';
 import CodeDnaPanel from './components/CodeDnaPanel.js';
 import CrawlerPanel from './components/CrawlerPanel.js';
+import ProjectExplorerPanel from './components/ProjectExplorerPanel.js';
 import DevToolsPanel from './components/DevToolsPanel.js';
 
 const enc = new TextEncoder();
@@ -1042,6 +1043,13 @@ export default function Home() {
             <h2>CODE DNA</h2>
           </div>
           <CodeDnaPanel user={user} membership={membership} onLogin={() => openAuth('login')} />
+        </section>
+
+        <section className="section" id="project-explorer">
+          <div className="section-head">
+            <h2>Project Explorer</h2>
+          </div>
+          <ProjectExplorerPanel user={user} membership={membership} onLogin={() => openAuth('login')} />
         </section>
 
         <section className="section" id="web-crawler">
