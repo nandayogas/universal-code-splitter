@@ -1,0 +1,69 @@
+# Universal Code Splitter Studio
+
+From Code to Complete Application. Aplikasi Next.js untuk memisahkan kode, mengelola proyek, dan mendorongnya ke GitHub, dengan membership FREE dan PRO.
+
+## Status per tahap
+
+| Tahap | Isi | Status |
+|---|---|---|
+| 1 | Dashboard, akun, membership, desain utama | Selesai: Upgrade Page, Membership Dashboard, Feature Gate |
+| 2 | Advanced Code Splitter dan Project Management | Belum |
+| 3 | App Builder dan Workspace Designer | Belum |
+| 4 | CODE DNA dan Project Explorer | Belum |
+| 5 | Web Crawler dan Developer Tools | Belum |
+| 6 | GitHub lanjutan, backend, export, testing | Sebagian (hubungkan GitHub dan push sudah ada) |
+
+## Yang sudah berfungsi
+
+- Pemisahan kode, validasi, editor Monaco, pratinjau, ekspor dan impor ZIP (`lib/splitter.js`, `lib/zip.js`, `lib/unzip.js`)
+- Login dan register, sesi cookie httpOnly, database Neon Postgres
+- Penyimpanan proyek (FREE 3, PRO 200)
+- GitHub OAuth, token terenkripsi, push, daftar branch
+- Panel admin di `/admin` untuk mengaktifkan, memperpanjang, dan mencabut PRO
+- Halaman Membership dan Upgrade: paket aktif, sisa hari, pemakaian proyek, daftar fitur FREE dan PRO, riwayat perubahan paket
+
+## Membership dan Feature Gate
+
+- Katalog fitur ada di `lib/features.js`. Setiap fitur punya paket minimum dan status `available` atau `coming_soon`. Halaman Upgrade, endpoint `/api/membership`, dan gate backend memakai katalog yang sama.
+- Gate backend ada di `lib/feature-gate.js`. Pasang di awal route API fitur berbayar:
+
+```js
+import { requireFeature } from '../../../lib/feature-gate.js';
+
+export async function POST(req) {
+  const gate = await requireFeature('advanced_splitter');
+  if (gate.error) return gate.error;
+  const { user, plan } = gate;
+  // ...logika fitur
+}
+```
+
+  Hasilnya 401 jika belum masuk, 403 (`PRO_REQUIRED`) jika paket FREE, dan 501 (`COMING_SOON`) jika fitur belum dibuat. Saat sebuah fitur selesai, ubah `status` di `lib/features.js` menjadi `available`.
+- Batas proyek dicek di server (`/api/projects` dan duplikasi), dengan kode `LIMIT_REACHED`. Antarmuka lalu mengarahkan pengguna ke bagian Upgrade.
+- Pembayaran belum ada. PRO diaktifkan manual oleh admin. Jangan tambahkan payment gateway sebelum kredensialnya tersedia.
+
+## Menjalankan
+
+```bash
+npm install
+cp .env.example .env.local   # isi DATABASE_URL dan ADMIN_EMAILS dulu
+npm test
+npm run dev
+```
+
+Tabel database dibuat otomatis saat server pertama kali dipakai. Cookie sesi memakai `secure: true`, jadi login lewat `http://localhost` bisa gagal di sebagian browser; uji lewat HTTPS atau deploy ke Vercel.
+
+## Struktur
+
+- `lib/`: logika tanpa DOM (splitter, zip, unzip, aturan membership, katalog fitur, gate, GitHub, database)
+- `app/page.js`: antarmuka utama
+- `app/components/`: komponen antarmuka (termasuk `MembershipPanel.js`)
+- `app/api/`: route backend (auth, projects, github, admin, membership, dashboard, activity)
+- `test/`: tes unit (`npm test`)
+
+## Deploy ke Vercel
+
+1. Push proyek ini ke GitHub.
+2. Di vercel.com, pilih **Add New → Project**, lalu impor repositori.
+3. Isi environment variable seperti di `.env.example` (minimal `DATABASE_URL` dan `ADMIN_EMAILS`).
+4. Klik **Deploy**.
