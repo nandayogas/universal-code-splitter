@@ -7,7 +7,7 @@ From Code to Complete Application. Aplikasi Next.js untuk memisahkan kode, menge
 | Tahap | Isi | Status |
 |---|---|---|
 | 1 | Dashboard, akun, membership, desain utama | Selesai: Upgrade Page, Membership Dashboard, Feature Gate |
-| 2 | Advanced Code Splitter dan Project Management | Belum |
+| 2 | Advanced Code Splitter dan Project Management | Selesai: batch, aturan kustom, analisis dependency, panel UI (PRO). Project Management (ganti nama, duplikat, hapus, cari, filter, urut) sudah ada |
 | 3 | App Builder dan Workspace Designer | Belum |
 | 4 | CODE DNA dan Project Explorer | Belum |
 | 5 | Web Crawler dan Developer Tools | Belum |
