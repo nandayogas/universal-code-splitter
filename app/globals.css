@@ -711,3 +711,10 @@ pre {
 .dna-node.dna-entry rect { stroke: var(--accent, #22c55e); stroke-width: 2; }
 .dna-node.dna-orphan rect { stroke: #f7768e; stroke-width: 2; }
 .dna-node.dna-sel rect { fill: #14321f; }
+
+/* Tahap 5: badge untuk Web Crawler dan Developer Tools */
+.tag { display: inline-block; min-width: 72px; font: 600 11px ui-monospace, Menlo, monospace; color: var(--muted); }
+.tag.ERROR { color: var(--err); }
+.tag.WARNING { color: var(--warn, #e0af68); }
+.tag.INFO { color: var(--accent); }
+.msg { color: var(--muted); font-size: 12px; }
