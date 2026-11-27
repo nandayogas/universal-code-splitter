@@ -8,7 +8,7 @@ From Code to Complete Application. Aplikasi Next.js untuk memisahkan kode, menge
 |---|---|---|
 | 1 | Dashboard, akun, membership, desain utama | Selesai: Upgrade Page, Membership Dashboard, Feature Gate |
 | 2 | Advanced Code Splitter dan Project Management | Selesai: batch, aturan kustom, analisis dependency, panel UI (PRO). Project Management (ganti nama, duplikat, hapus, cari, filter, urut) sudah ada |
-| 3 | App Builder dan Workspace Designer | Belum |
+| 3 | App Builder dan Workspace Designer | Selesai: App Builder untuk aplikasi web statis (Visual, Code, Hybrid, build, simpan, ZIP). Workspace Designer sudah ada. Drag-and-drop di desktop dan impor proyek ke App Builder belum |
 | 4 | CODE DNA dan Project Explorer | Belum |
 | 5 | Web Crawler dan Developer Tools | Belum |
 | 6 | GitHub lanjutan, backend, export, testing | Sebagian (hubungkan GitHub dan push sudah ada) |
@@ -18,9 +18,21 @@ From Code to Complete Application. Aplikasi Next.js untuk memisahkan kode, menge
 - Pemisahan kode, validasi, editor Monaco, pratinjau, ekspor dan impor ZIP (`lib/splitter.js`, `lib/zip.js`, `lib/unzip.js`)
 - Login dan register, sesi cookie httpOnly, database Neon Postgres
 - Penyimpanan proyek (FREE 3, PRO 200)
+- App Builder untuk aplikasi web statis (PRO)
 - GitHub OAuth, token terenkripsi, push, daftar branch
 - Panel admin di `/admin` untuk mengaktifkan, memperpanjang, dan mencabut PRO
 - Halaman Membership dan Upgrade: paket aktif, sisa hari, pemakaian proyek, daftar fitur FREE dan PRO, riwayat perubahan paket
+
+## App Builder (PRO)
+
+- Logika murni di `lib/app-builder.js`: validasi blueprint, operasi pohon, generate `index.html` dan `styles.css`, dan laporan validasi. Dipakai server dan UI.
+- Route `app/api/app-builder/generate` dan `build` memakai `requireFeature('app_builder')`. Penyimpanan proyek bermode `app-builder` juga dicek di server (`lib/app-builder-save.js`) pada POST dan PUT.
+- Blueprint disimpan di proyek sebagai `blueprint.json`. Kode hasil generate disimpan sebagai file biasa, sehingga bisa dibuka, diedit, dan diunduh sebagai ZIP.
+- Mode **Visual** mengubah desain. Mode **Code** mengedit file langsung. Mode **Hybrid** menampilkan keduanya.
+- Sinkronisasi hanya satu arah: desain menghasilkan kode. Edit kode manual tidak dikembalikan ke desain. Jika kode sudah diedit lalu desain diubah, aplikasi meminta konfirmasi sebelum menimpa kode.
+- Build membuat dan memeriksa HTML dan CSS statis dengan mesin validasi Code Splitter. Belum ada bundler React atau Next.js, sehingga APK, aplikasi desktop, dan kode JavaScript komponen tidak dijalankan.
+- Komponen: Button, Text, Image, Input, Card, Form, Navbar, Sidebar. Container bisa berisi komponen lain sampai kedalaman 4, dengan batas 200 komponen.
+- Kontrol naik/turun dan duplikat dipakai sebagai pengganti drag-and-drop, agar nyaman di Android.
 
 ## Membership dan Feature Gate
 

@@ -10,6 +10,7 @@ export const NAV = [
   { id: 'github', label: 'Integrasi GitHub', icon: 'github', target: 'github' },
   { id: 'aktivitas', label: 'Riwayat Aktivitas', icon: 'history', target: 'aktivitas' },
   { id: 'advanced', label: 'Advanced Splitter', icon: 'code', target: 'advanced' },
+  { id: 'app-builder', label: 'App Builder', icon: 'code', target: 'app-builder' },
   { id: 'workspace-designer', label: 'Workspace Designer', icon: 'settings', target: 'workspace-designer' },
   { id: 'upgrade', label: 'Upgrade PRO', icon: 'crown', target: 'upgrade' },
   { id: 'pengaturan', label: 'Pengaturan', icon: 'settings', target: 'pengaturan' },

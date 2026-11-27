@@ -663,3 +663,30 @@ pre {
 .wsd-check { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 .wsd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
 .wsd-preview { margin-top: 14px; padding: 12px; border: 1px solid; border-radius: 10px; background: var(--bg); }
+
+/* ---------- App Builder ---------- */
+.ab-root { display: flex; flex-direction: column; gap: 12px; }
+.ab-grid { display: grid; gap: 12px; grid-template-columns: 1fr; }
+@media (min-width: 900px) {
+  .ab-grid { grid-template-columns: 1fr 1fr; }
+  .ab-grid .ab-full { grid-column: 1 / -1; }
+}
+.ab-palette { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.ab-tree { margin-top: 6px; max-height: 260px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; padding: 4px; }
+.ab-node { display: block; width: 100%; text-align: left; background: none; border: 0; border-radius: 6px; padding: 6px 8px; font-size: 13px; color: var(--text); }
+.ab-node:hover { background: var(--card-hi); }
+.ab-node.ab-on { background: var(--card-hi); box-shadow: inset 0 0 0 1px var(--accent); }
+.ab-selbar { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.ab-field { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; }
+.ab-field .field { width: 100%; }
+.ab-file { margin-top: 10px; display: flex; flex-direction: column; gap: 4px; }
+.ab-editor { width: 100%; min-height: 200px; resize: vertical; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 10px; }
+.ab-frame { display: block; max-width: 100%; height: 360px; margin: 0 auto; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+.ab-console { margin-top: 8px; max-height: 180px; overflow: auto; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font: 12px/1.6 ui-monospace, Menlo, Consolas, monospace; }
+.ab-log { white-space: pre-wrap; }
+.ab-saved { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+.ab-lvl { display: inline-block; min-width: 92px; font: 600 11px ui-monospace, Menlo, Consolas, monospace; }
+.ab-ok, .ab-PASSED { color: var(--ok, #9ece6a); }
+.ab-info, .ab-INFO, .ab-UNSUPPORTED { color: var(--muted); }
+.ab-error, .ab-ERROR { color: var(--err, #f7768e); }
+.ab-WARNING { color: var(--warn, #e0af68); }

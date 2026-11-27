@@ -29,6 +29,7 @@ import CommandPalette from './components/CommandPalette.js';
 import MembershipPanel from './components/MembershipPanel.js';
 import AdvancedSplitterPanel from './components/AdvancedSplitterPanel.js';
 import WorkspaceDesignerPanel from './components/WorkspaceDesignerPanel.js';
+import AppBuilderPanel from './components/AppBuilderPanel.js';
 
 const enc = new TextEncoder();
 
@@ -1024,6 +1025,13 @@ export default function Home() {
             <h2>Custom Workspace Designer</h2>
           </div>
           <WorkspaceDesignerPanel user={user} membership={membership} onLogin={() => openAuth('login')} />
+        </section>
+
+        <section className="section" id="app-builder">
+          <div className="section-head">
+            <h2>App Builder</h2>
+          </div>
+          <AppBuilderPanel user={user} membership={membership} onLogin={() => openAuth('login')} />
         </section>
 
         <section className="section" id="upgrade">

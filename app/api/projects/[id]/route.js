@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { db } from '../../../../lib/db.js';
 import { currentUser } from '../../../../lib/auth.js';
 import { logActivity } from '../../../../lib/activity.js';
+import { guardAppBuilderSave } from '../../../../lib/app-builder-save.js';
 
 const MAX_CHARS = 4 * 1024 * 1024;
 
@@ -49,6 +50,10 @@ export async function PUT(req, { params }) {
     if (!validPairs(body.files)) {
       return NextResponse.json({ error: 'Data proyek tidak valid.' }, { status: 400 });
     }
+    const [existing] = await db()`SELECT mode FROM projects WHERE id = ${id} AND user_id = ${u.id}`;
+    if (!existing) return NextResponse.json({ error: 'Proyek tidak ditemukan.' }, { status: 404 });
+    const guard = await guardAppBuilderSave(existing.mode, body.files);
+    if (guard) return guard;
     const notes = Array.isArray(body.notes) ? body.notes.map(String).slice(0, 100) : [];
 
     const rows = await db()`UPDATE projects

@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { db } from '../../../lib/db.js';
 import { currentUser } from '../../../lib/auth.js';
 import { logActivity } from '../../../lib/activity.js';
+import { guardAppBuilderSave } from '../../../lib/app-builder-save.js';
 import { effectivePlan, projectLimit } from '../../../lib/membership-rules.js';
 
 const MAX_CHARS = 4 * 1024 * 1024;
@@ -46,6 +47,8 @@ export async function POST(req) {
     if (!validPairs(body.files) || !validPairs(body.original)) {
       return NextResponse.json({ error: 'Data proyek tidak valid.' }, { status: 400 });
     }
+    const guard = await guardAppBuilderSave(String(body.mode || ''), body.files);
+    if (guard) return guard;
     const notes = Array.isArray(body.notes) ? body.notes.map(String).slice(0, 100) : [];
 
     const [{ n }] = await db()`SELECT count(*)::int AS n FROM projects WHERE user_id = ${u.id}`;
