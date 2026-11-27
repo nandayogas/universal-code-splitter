@@ -17,8 +17,12 @@ export async function GET() {
   try {
     const u = await currentUser();
     if (!u) return NextResponse.json({ error: 'Harus masuk terlebih dahulu.' }, { status: 401 });
-    const projects = await db()`SELECT id, name, mode, updated_at, jsonb_array_length(files) AS file_count FROM projects
-      WHERE user_id = ${u.id} ORDER BY updated_at DESC LIMIT 100`;
+    // paths: nama file saja (untuk ikon bahasa). size_bytes: perkiraan ukuran dari JSON tersimpan.
+    const projects = await db()`SELECT id, name, mode, updated_at,
+        jsonb_array_length(files) AS file_count,
+        octet_length(files::text) AS size_bytes,
+        COALESCE((SELECT array_agg(f->>0) FROM jsonb_array_elements(files) AS f), '{}') AS paths
+      FROM projects WHERE user_id = ${u.id} ORDER BY updated_at DESC LIMIT 100`;
     return NextResponse.json({ projects });
   } catch (err) {
     console.error(err);

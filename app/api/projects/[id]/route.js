@@ -78,3 +78,26 @@ export async function DELETE(_req, { params }) {
     return NextResponse.json({ error: 'Terjadi kesalahan di server.' }, { status: 500 });
   }
 }
+
+// Ganti nama proyek. updated_at sengaja tidak diubah, karena ini bukan edit isi.
+export async function PATCH(req, { params }) {
+  try {
+    const u = await currentUser();
+    if (!u) return NextResponse.json({ error: 'Harus masuk terlebih dahulu.' }, { status: 401 });
+    const id = parseId(params);
+    if (!id) return NextResponse.json({ error: 'ID tidak valid.' }, { status: 400 });
+
+    const body = await req.json().catch(() => ({}));
+    const name = String(body.name || '').trim().slice(0, 120);
+    if (!name) return NextResponse.json({ error: 'Nama proyek wajib diisi.' }, { status: 400 });
+
+    const rows = await db()`UPDATE projects SET name = ${name}
+      WHERE id = ${id} AND user_id = ${u.id}
+      RETURNING id, name, mode, updated_at`;
+    if (!rows.length) return NextResponse.json({ error: 'Proyek tidak ditemukan.' }, { status: 404 });
+    return NextResponse.json({ project: rows[0] });
+  } catch (err) {
+    console.error(err);
+    return NextResponse.json({ error: 'Terjadi kesalahan di server.' }, { status: 500 });
+  }
+}

@@ -575,6 +575,29 @@ export default function Home() {
     }
   }
 
+  async function renameProject(id, current) {
+    const name = (window.prompt('Nama baru proyek:', current) || '').trim();
+    if (!name || name === current) return;
+    try {
+      await api('/api/projects/' + id, { method: 'PATCH', body: JSON.stringify({ name }) });
+      if (result && result.projectId === id) setResult({ ...result, name });
+      say('Nama proyek diganti: ' + name);
+      loadList();
+    } catch (err) {
+      say(err.message, true);
+    }
+  }
+
+  async function duplicateProject(id) {
+    try {
+      const d = await api('/api/projects/' + id + '/duplicate', { method: 'POST' });
+      say('Proyek diduplikasi: ' + d.project.name);
+      loadList();
+    } catch (err) {
+      say(err.message, true);
+    }
+  }
+
   async function deleteProject(id, name) {
     if (!window.confirm('Hapus proyek "' + name + '"? Tindakan ini tidak bisa dibatalkan.')) return;
     try {
@@ -961,6 +984,8 @@ export default function Home() {
                 projects={visibleProjects}
                 hasFilter={Boolean(pq.trim() || modeFilter)}
                 onOpen={openProject}
+                onRename={renameProject}
+                onDuplicate={duplicateProject}
                 onDelete={deleteProject}
               />
             </>

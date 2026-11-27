@@ -439,3 +439,9 @@ pre {
 .gh-result { margin-top: 16px; padding: 14px; border: 1px solid #183D20; border-radius: var(--radius); background: rgba(101, 214, 154, .05); }
 .gh-result table th { width: 36%; }
 .gh-result code { font: 12px var(--mono); word-break: break-all; }
+
+/* ---------- Kartu proyek (Fase 2) ---------- */
+.proj-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.proj-head h3 { flex: 1; min-width: 0; }
+.proj-head .ext { min-width: 36px; padding: 3px 6px; font-size: 11px; }
+.proj .actions { flex-wrap: wrap; }
