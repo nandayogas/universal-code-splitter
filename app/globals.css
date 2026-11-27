@@ -445,3 +445,7 @@ pre {
 .proj-head h3 { flex: 1; min-width: 0; }
 .proj-head .ext { min-width: 36px; padding: 3px 6px; font-size: 11px; }
 .proj .actions { flex-wrap: wrap; }
+
+/* ---------- Monaco ---------- */
+.editor-shell.mono { display: block; height: var(--editor-h); }
+.mono-loading { height: 100%; display: grid; place-items: center; color: var(--muted); font-size: 13px; background: var(--bg); }

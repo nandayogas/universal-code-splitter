@@ -15,7 +15,7 @@ import {
 import { buildZip } from '../lib/zip.js';
 import { readZip } from '../lib/unzip.js';
 import TopNav from './components/TopNav.js';
-import CodeEditor from './components/CodeEditor.js';
+import CodeMonaco, { monacoLangForFile, monacoLangForLabel } from './components/MonacoEditor.js';
 import Explorer from './components/Explorer.js';
 import ProjectCards from './components/ProjectCards.js';
 import GithubPush from './components/GithubPush.js';
@@ -129,6 +129,8 @@ const GH_MESSAGES = {
   error: 'Terjadi kesalahan saat menghubungkan GitHub.',
 };
 
+const INPUT_LANG = { html: 'html', css: 'css', js: 'javascript', ts: 'typescript', py: 'python', txt: 'plaintext' };
+
 const VIEWPORTS = {
   desktop: { label: 'Desktop', width: '100%' },
   tablet: { label: 'Tablet', width: '768px' },
@@ -174,6 +176,7 @@ export default function Home() {
   const validation = useMemo(() => (result ? validateProject(result) : []), [result]);
   const preview = useMemo(() => (result ? buildPreview(result.files) : null), [result]);
   const detected = useMemo(() => (src.trim() ? detectLanguage('', src) : ''), [src]);
+  const inputLang = lang ? INPUT_LANG[lang] || 'plaintext' : monacoLangForLabel(detected);
   const modes = useMemo(() => [...new Set(projects.map((p) => p.mode))].sort(), [projects]);
   const visibleProjects = useMemo(() => {
     const t = pq.trim().toLowerCase();
@@ -691,12 +694,17 @@ export default function Home() {
                   </div>
                 </div>
               ) : null}
-              <CodeEditor
+              {!src && (
+                <p className="hint" style={{ marginTop: 0, marginBottom: 8 }}>
+                  Tempel kode di sini, atau seret berkas ke area ini. Untuk memisahkan beberapa file, tambahkan penanda seperti <code>// FILE: src/app.js</code>.
+                </p>
+              )}
+              <CodeMonaco
                 value={src}
                 ariaLabel="Kode sumber"
-                placeholder={'Tempel kode di sini, atau seret berkas ke area ini.\nUntuk memisahkan ke beberapa file, tambahkan baris penanda seperti:\n// FILE: src/app.js'}
-                onChange={(e) => {
-                  setSrc(e.target.value);
+                language={inputLang}
+                onChange={(v) => {
+                  setSrc(v);
                   if (uploads.length) setUploads([]);
                 }}
               />
@@ -771,17 +779,13 @@ export default function Home() {
                   </div>
                   {active !== null ? (
                     <div style={{ padding: 12 }}>
-                      <CodeEditor
+                      <CodeMonaco
                         className="tall"
                         ariaLabel={'Editor ' + active}
                         value={draft}
-                        onChange={(e) => setDraft(e.target.value)}
-                        onKeyDown={(e) => {
-                          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
-                            e.preventDefault();
-                            saveFile();
-                          }
-                        }}
+                        language={monacoLangForFile(active)}
+                        onChange={setDraft}
+                        onSave={saveFile}
                       />
                     </div>
                   ) : (
