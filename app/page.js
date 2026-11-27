@@ -18,6 +18,7 @@ import TopNav from './components/TopNav.js';
 import CodeMonaco, { monacoLangForFile, monacoLangForLabel } from './components/MonacoEditor.js';
 import StatCards from './components/StatCards.js';
 import Workspace from './components/Workspace.js';
+import IntroScreen from './components/IntroScreen.js';
 import RecentProjects from './components/RecentProjects.js';
 import ProjectCards from './components/ProjectCards.js';
 import GithubPush from './components/GithubPush.js';
@@ -681,6 +682,7 @@ export default function Home() {
 
   return (
     <>
+      <IntroScreen />
       <div className={'app-shell' + (collapsed ? ' collapsed' : '') + (sidebarOpen ? ' drawer-open' : '')}>
         <Sidebar
           collapsed={collapsed}
