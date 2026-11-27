@@ -655,3 +655,11 @@ pre {
 .adv-result ul { margin: 6px 0; padding-left: 18px; }
 .adv-stats { display: flex; flex-wrap: wrap; gap: 10px 16px; color: var(--muted); font-size: 13px; }
 .adv code { word-break: break-all; }
+
+/* Custom Workspace Designer (PRO) */
+.wsd { display: grid; gap: 14px; }
+.wsd .input { width: 100%; box-sizing: border-box; background: var(--bg); color: inherit; border: 1px solid var(--line, #1f2a24); border-radius: 8px; padding: 8px 10px; font: inherit; margin-top: 4px; }
+.wsd-panels { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 12px; margin-bottom: 14px; }
+.wsd-check { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.wsd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+.wsd-preview { margin-top: 14px; padding: 12px; border: 1px solid; border-radius: 10px; background: var(--bg); }

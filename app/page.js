@@ -28,6 +28,7 @@ import { GithubMark } from './components/Brand.js';
 import CommandPalette from './components/CommandPalette.js';
 import MembershipPanel from './components/MembershipPanel.js';
 import AdvancedSplitterPanel from './components/AdvancedSplitterPanel.js';
+import WorkspaceDesignerPanel from './components/WorkspaceDesignerPanel.js';
 
 const enc = new TextEncoder();
 
@@ -1016,6 +1017,13 @@ export default function Home() {
             <h2>Advanced Code Splitter</h2>
           </div>
           <AdvancedSplitterPanel user={user} membership={membership} onLogin={() => openAuth('login')} />
+        </section>
+
+        <section className="section" id="workspace-designer">
+          <div className="section-head">
+            <h2>Custom Workspace Designer</h2>
+          </div>
+          <WorkspaceDesignerPanel user={user} membership={membership} onLogin={() => openAuth('login')} />
         </section>
 
         <section className="section" id="upgrade">
