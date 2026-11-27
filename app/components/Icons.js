@@ -18,6 +18,8 @@ const PATHS = {
   history: ['M3 12a9 9 0 1 0 3-6.7L3 8', 'M3 3v5h5', 'M12 7v5l3 2'],
   file: ['M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z', 'M14 3v6h6'],
   pulse: ['M3 12h4l3-7 4 14 3-7h4'],
+  upload: ['M12 3v12', 'M7 8l5-5 5 5', 'M5 21h14'],
+  check: ['M5 12l4 4 9-9'],
 };
 
 export default function Icon({ name, size = 18 }) {

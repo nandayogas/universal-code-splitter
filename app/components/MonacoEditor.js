@@ -72,9 +72,11 @@ function defineTheme(monaco) {
 }
 
 // Editor Monaco. Ctrl+S (atau Cmd+S) memanggil onSave.
-export default function CodeMonaco({ value, onChange, language = 'plaintext', onSave, className = '', ariaLabel }) {
+export default function CodeMonaco({ value, onChange, language = 'plaintext', onSave, onCursor, className = '', ariaLabel }) {
   const saveRef = useRef(onSave);
   saveRef.current = onSave;
+  const cursorRef = useRef(onCursor);
+  cursorRef.current = onCursor;
 
   return (
     <div className={'editor-shell mono ' + className}>
@@ -86,6 +88,7 @@ export default function CodeMonaco({ value, onChange, language = 'plaintext', on
         beforeMount={defineTheme}
         onMount={(editor, monaco) => {
           editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => saveRef.current?.());
+          editor.onDidChangeCursorPosition((e) => cursorRef.current?.(e.position.lineNumber, e.position.column));
         }}
         onChange={(v) => onChange(v ?? '')}
         options={{

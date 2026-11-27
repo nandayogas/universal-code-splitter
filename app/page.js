@@ -17,8 +17,8 @@ import { readZip } from '../lib/unzip.js';
 import TopNav from './components/TopNav.js';
 import CodeMonaco, { monacoLangForFile, monacoLangForLabel } from './components/MonacoEditor.js';
 import StatCards from './components/StatCards.js';
+import Workspace from './components/Workspace.js';
 import RecentProjects from './components/RecentProjects.js';
-import Explorer from './components/Explorer.js';
 import ProjectCards from './components/ProjectCards.js';
 import GithubPush from './components/GithubPush.js';
 import Sidebar, { NAV } from './components/Sidebar.js';
@@ -181,6 +181,8 @@ export default function Home() {
   const [sortBy, setSortBy] = useState('new');
   const [activity, setActivity] = useState([]);
   const [stats, setStats] = useState(null);
+  const [wsTab, setWsTab] = useState('workspace');
+  const [autoSave, setAutoSave] = useState(true);
 
   const validation = useMemo(() => (result ? validateProject(result) : []), [result]);
   const preview = useMemo(() => (result ? buildPreview(result.files) : null), [result]);
@@ -236,6 +238,20 @@ export default function Home() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
+
+  // Auto Save: draft disalin ke hasil setelah 1,2 detik tanpa ketikan.
+  useEffect(() => {
+    if (!autoSave || !result || active === null || draft === result.files.get(active)) return undefined;
+    const t = setTimeout(() => {
+      setResult((r) => {
+        if (!r) return r;
+        const m = new Map(r.files);
+        m.set(active, draft);
+        return { ...r, files: m };
+      });
+    }, 1200);
+    return () => clearTimeout(t);
+  }, [draft, active, autoSave, result]);
 
   function say(text, error = false) {
     setMsg({ text, error });
@@ -794,236 +810,82 @@ export default function Home() {
         {result && (
           <section className="section" id="hasil">
             <div className="section-head">
-              <h2>Ruang hasil{result.name ? ': ' + result.name : ''}</h2>
-              <span className="muted">
-                {result.files.size} file hasil · mode {result.mode}
-              </span>
+              <h2>Ruang kerja{result.name ? ': ' + result.name : ''}</h2>
+              <span className="muted">{result.files.size} file hasil · mode {result.mode}</span>
             </div>
 
-            <div className="workspace">
-              <details className="panel" open>
-                <summary>Penjelajah <span className="count">{result.files.size}</span></summary>
-                <div className="panel-body">
-                  <Explorer files={result.files} active={active} onOpen={openFile} sizeOf={sizeOf} />
-                  {user && (
-                    <div className="row" style={{ marginTop: 12 }}>
-                      {result.projectId ? (
-                        <button className="btn primary sm" onClick={saveExisting}>Simpan perubahan</button>
-                      ) : (
-                        <button className="btn primary sm" onClick={saveNew}>Simpan sebagai proyek</button>
-                      )}
-                      {result.projectId && <button className="btn sm" onClick={saveNew}>Simpan sebagai baru</button>}
-                    </div>
-                  )}
-                  <div className="row" style={{ marginTop: 8 }}>
-                    <button className="btn primary sm" onClick={downloadZip}>Unduh ZIP</button>
-                    <button className="btn sm" onClick={downloadOriginal}>Unduh asli</button>
-                  </div>
-                </div>
-              </details>
+            <Workspace
+              result={result}
+              active={active}
+              draft={draft}
+              openTabs={openTabs}
+              wsTab={wsTab}
+              setWsTab={setWsTab}
+              tab={tab}
+              setTab={setTab}
+              viewport={viewport}
+              setViewport={setViewport}
+              previewKey={previewKey}
+              onRefreshPreview={() => setPreviewKey((k) => k + 1)}
+              preview={preview}
+              fallback={fallback}
+              validation={validation}
+              counts={counts}
+              autoSave={autoSave}
+              onToggleAutoSave={() => setAutoSave((a) => !a)}
+              user={user}
+              sizeOf={sizeOf}
+              onOpenFile={openFile}
+              onSwitchTab={switchTo}
+              onCloseTab={closeTab}
+              onDraft={setDraft}
+              onSave={saveFile}
+              onRevert={revertFile}
+              onImport={() => fileRef.current?.click()}
+              onExport={downloadZip}
+              onDownloadOriginal={downloadOriginal}
+              onSaveNew={saveNew}
+              onSaveExisting={saveExisting}
+              onOpenPreviewTab={openPreviewTab}
+            />
 
-              <details className="panel" open>
-                <summary>Editor</summary>
-                <div>
-                  <div className="tabbar">
-                    {openTabs.map((p) => (
-                      <div key={p} className={'tab' + (p === active ? ' on' : '')}>
-                        <button className="tabname" onClick={() => switchTo(p)} title={p}>{p}</button>
-                        <button className="x" aria-label={'Tutup ' + p} onClick={() => closeTab(p)}>×</button>
+            <details className="panel full" open>
+              <summary>GitHub</summary>
+              <div className="panel-body">
+                {gh.connected ? (
+                  <GithubPush
+                    getFiles={() => [...currentFiles()]}
+                    onNotice={(t) => { say(t); loadStats(); }}
+                  />
+                ) : (
+                  <div className="empty">
+                    {user
+                      ? <>Hubungkan GitHub dulu dari navigasi atas, lalu unggah hasil ke repositori Anda.</>
+                      : <>Masuk dan hubungkan GitHub untuk mengunggah hasil ke repositori Anda.</>}
+                  </div>
+                )}
+              </div>
+            </details>
+
+            <details className="panel full" open>
+              <summary>
+                Log proses <span className="count">{logs.length}</span>
+              </summary>
+              <div className="panel-body">
+                {logs.length === 0 ? (
+                  <span className="muted">Belum ada aktivitas.</span>
+                ) : (
+                  <div className="logs">
+                    {logs.slice().reverse().map((l, i) => (
+                      <div key={i} className={l.error ? 'e' : ''}>
+                        <span className="t">{l.t}</span>
+                        {l.text}
                       </div>
                     ))}
                   </div>
-                  <div className="editor-toolbar">
-                    <span className="path" title={active ?? ''}>{active ?? 'Tidak ada file dipilih'}</span>
-                    <span className="grow" />
-                    {active !== null && (
-                      <>
-                        <button className="btn sm" onClick={saveFile}>Simpan file</button>
-                        <button className="btn sm" onClick={revertFile}>Kembalikan</button>
-                      </>
-                    )}
-                  </div>
-                  {active !== null ? (
-                    <div style={{ padding: 12 }}>
-                      <CodeMonaco
-                        className="tall"
-                        ariaLabel={'Editor ' + active}
-                        value={draft}
-                        language={monacoLangForFile(active)}
-                        onChange={setDraft}
-                        onSave={saveFile}
-                      />
-                    </div>
-                  ) : (
-                    <div className="empty" style={{ margin: 12 }}>Pilih file dari penjelajah untuk mulai mengedit.</div>
-                  )}
-                  <div className="editor-foot">
-                    <span>{draft.split('\n').length} baris</span>
-                    <span>Ctrl+S untuk menyimpan file</span>
-                  </div>
-                </div>
-              </details>
-
-              <details className="panel" open>
-                <summary>Analisis &amp; validasi</summary>
-                <div className="panel-body">
-                  <div className="seg">
-                    {[
-                      ['analysis', 'Analisis'],
-                      ['validation', 'Validasi'],
-                      ['compare', 'Bandingkan'],
-                      ['preview', 'Pratinjau'],
-                      ['languages', 'Bahasa'],
-                    ].map(([k, label]) => (
-                      <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{label}</button>
-                    ))}
-                  </div>
-
-                  {tab === 'analysis' && (
-                    <div>
-                      <table>
-                        <tbody>
-                          {[
-                            ['Mode', result.mode],
-                            ['File asli', result.origMap.size],
-                            ['File hasil', result.files.size],
-                            ['Bahasa utama', result.analysis.primary],
-                            ['Baris (asli)', result.analysis.lines],
-                            ['Karakter (asli)', result.analysis.chars],
-                            ['Deklarasi terdeteksi', result.analysis.declared],
-                            ['Deklarasi duplikat', result.analysis.dupes.join(', ') || 'tidak ada'],
-                          ].map(([k, v]) => (
-                            <tr key={k}><th>{k}</th><td>{String(v)}</td></tr>
-                          ))}
-                        </tbody>
-                      </table>
-                      <h3 style={{ margin: '16px 0 6px', fontSize: 12, color: 'var(--muted)', fontWeight: 500 }}>Struktur yang disarankan</h3>
-                      <table>
-                        <tbody>
-                          {[...result.files.keys()].sort().map((p) => {
-                            const l = detectLanguage(p, result.files.get(p));
-                            return (
-                              <tr key={p}>
-                                <td>{p}</td>
-                                <td>{l}</td>
-                                <td className="muted">{supportFor(l)}</td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-
-                  {tab === 'validation' && (
-                    <div>
-                      <div className="row" style={{ marginBottom: 8 }}>
-                        <span className="lvl PASSED">{counts.PASSED || 0} lulus</span>
-                        <span className="lvl WARNING">{counts.WARNING || 0} peringatan</span>
-                        <span className="lvl ERROR">{counts.ERROR || 0} error</span>
-                      </div>
-                      <div className="checks">
-                        {validation.map((c, i) => (
-                          <div className="check" key={i}>
-                            <span className={'lvl ' + c.lvl}>{c.lvl}</span>
-                            <span>{c.m}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {tab === 'compare' && (
-                    <div className="cmp">
-                      <div>
-                        <div className="muted" style={{ fontSize: 12 }}>Asli (salinan tidak berubah)</div>
-                        <pre>{[...result.origMap].map(([n, t]) => '==== ' + n + ' ====\n' + t).join('\n\n')}</pre>
-                      </div>
-                      <div>
-                        <div className="muted" style={{ fontSize: 12 }}>Hasil</div>
-                        <pre>{[...result.files].map(([n, t]) => '==== ' + n + ' ====\n' + t).join('\n\n')}</pre>
-                      </div>
-                    </div>
-                  )}
-
-                  {tab === 'preview' && (
-                    <div>
-                      <div className="vp">
-                        {Object.entries(VIEWPORTS).map(([k, v]) => (
-                          <button key={k} className={'btn sm' + (viewport === k ? ' primary' : '')} onClick={() => setViewport(k)}>
-                            {v.label}
-                          </button>
-                        ))}
-                        <span className="grow" />
-                        <button className="btn sm" onClick={() => setPreviewKey((k) => k + 1)}>Muat ulang</button>
-                        <button className="btn sm" onClick={openPreviewTab}>Buka di tab baru</button>
-                      </div>
-                      <div className="frame-wrap">
-                        <iframe
-                          key={previewKey}
-                          title="Pratinjau"
-                          sandbox="allow-scripts"
-                          srcDoc={preview ?? fallback}
-                          style={{ width: VIEWPORTS[viewport].width }}
-                        />
-                      </div>
-                      <p className="hint">
-                        Tekan Simpan file setelah mengedit agar perubahan tampil di pratinjau.
-                        CSS dan JS lokal sudah disisipkan. Gambar dan aset lain mungkin tidak tampil.
-                      </p>
-                    </div>
-                  )}
-
-                  {tab === 'languages' && (
-                    <table>
-                      <tbody>
-                        {Object.values(EXT).filter((v, i, a) => a.indexOf(v) === i).sort().map((l) => (
-                          <tr key={l}><td>{l}</td><td className="muted">{supportFor(l)}</td></tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  )}
-                </div>
-              </details>
-
-              <details className="panel full" open>
-                <summary>GitHub</summary>
-                <div className="panel-body">
-                  {gh.connected ? (
-                    <GithubPush
-                      getFiles={() => [...currentFiles()]}
-                      onNotice={(t) => { say(t); loadStats(); }}
-                    />
-                  ) : (
-                    <div className="empty">
-                      {user
-                        ? <>Hubungkan GitHub dulu dari navigasi atas, lalu unggah hasil ke repositori Anda.</>
-                        : <>Masuk dan hubungkan GitHub untuk mengunggah hasil ke repositori Anda.</>}
-                    </div>
-                  )}
-                </div>
-              </details>
-
-              <details className="panel full" open>
-                <summary>
-                  Log proses <span className="count">{logs.length}</span>
-                </summary>
-                <div className="panel-body">
-                  {logs.length === 0 ? (
-                    <span className="muted">Belum ada aktivitas.</span>
-                  ) : (
-                    <div className="logs">
-                      {logs.slice().reverse().map((l, i) => (
-                        <div key={i} className={l.error ? 'e' : ''}>
-                          <span className="t">{l.t}</span>
-                          {l.text}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </details>
-            </div>
+                )}
+              </div>
+            </details>
           </section>
         )}
 
