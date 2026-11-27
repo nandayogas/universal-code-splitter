@@ -26,6 +26,7 @@ import GithubPush from './components/GithubPush.js';
 import Sidebar, { NAV } from './components/Sidebar.js';
 import { GithubMark } from './components/Brand.js';
 import CommandPalette from './components/CommandPalette.js';
+import MembershipPanel from './components/MembershipPanel.js';
 
 const enc = new TextEncoder();
 
@@ -125,7 +126,11 @@ async function api(path, opts = {}) {
     headers: { 'Content-Type': 'application/json' },
   });
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(d.error || 'Permintaan gagal.');
+  if (!r.ok) {
+    const e = new Error(d.error || 'Permintaan gagal.');
+    e.code = d.code;
+    throw e;
+  }
   return d;
 }
 
@@ -190,6 +195,7 @@ export default function Home() {
   const [sortBy, setSortBy] = useState('new');
   const [activity, setActivity] = useState([]);
   const [stats, setStats] = useState(null);
+  const [membership, setMembership] = useState(null);
   const [wsTab, setWsTab] = useState('workspace');
   const [autoSave, setAutoSave] = useState(true);
 
@@ -543,6 +549,7 @@ export default function Home() {
     setProjects([]);
     setActivity([]);
     setStats(null);
+    setMembership(null);
     setGh({ configured: gh.configured, connected: false, login: null });
     say('Anda sudah keluar.');
   }
@@ -552,9 +559,24 @@ export default function Home() {
       const d = await api('/api/projects');
       setProjects(d.projects);
       loadStats();
+      loadMembership();
     } catch (err) {
       say(err.message, true);
     }
+  }
+
+  async function loadMembership() {
+    try {
+      setMembership(await api('/api/membership'));
+    } catch {
+      setMembership(null);
+    }
+  }
+
+  // Kegagalan karena batas paket: arahkan pengguna ke halaman Upgrade.
+  function fail(err) {
+    say(err.message, true);
+    if (err.code === 'LIMIT_REACHED') navigate(navItem('upgrade'));
   }
 
   async function loadGh() {
@@ -601,7 +623,7 @@ export default function Home() {
       say('Proyek disimpan: ' + name);
       loadList();
     } catch (err) {
-      say(err.message, true);
+      fail(err);
     }
   }
 
@@ -669,7 +691,7 @@ export default function Home() {
       say('Proyek diduplikasi: ' + d.project.name);
       loadList();
     } catch (err) {
-      say(err.message, true);
+      fail(err);
     }
   }
 
@@ -986,6 +1008,13 @@ export default function Home() {
             )}
             <p className="hint">Setelah analisis, panel push ke GitHub muncul di ruang hasil.</p>
           </div>
+        </section>
+
+        <section className="section" id="upgrade">
+          <div className="section-head">
+            <h2>Membership dan Upgrade</h2>
+          </div>
+          <MembershipPanel user={user} membership={membership} onLogin={() => openAuth('login')} />
         </section>
 
         <section className="section" id="pengaturan">

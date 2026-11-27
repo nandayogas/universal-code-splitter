@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { db } from '../../../lib/db.js';
 import { currentUser } from '../../../lib/auth.js';
 import { logActivity } from '../../../lib/activity.js';
+import { effectivePlan, projectLimit } from '../../../lib/membership-rules.js';
 
 const MAX_CHARS = 4 * 1024 * 1024;
 
@@ -46,6 +47,16 @@ export async function POST(req) {
       return NextResponse.json({ error: 'Data proyek tidak valid.' }, { status: 400 });
     }
     const notes = Array.isArray(body.notes) ? body.notes.map(String).slice(0, 100) : [];
+
+    const [{ n }] = await db()`SELECT count(*)::int AS n FROM projects WHERE user_id = ${u.id}`;
+    const plan = effectivePlan(u.plan, u.plan_expires_at);
+    const limit = projectLimit(plan);
+    if (n >= limit) {
+      const msg = plan === 'FREE'
+        ? `Batas FREE ${limit} proyek sudah tercapai. Hapus proyek lama atau minta aktivasi PRO ke admin.`
+        : `Batas ${limit} proyek sudah tercapai.`;
+      return NextResponse.json({ error: msg, code: 'LIMIT_REACHED' }, { status: 403 });
+    }
 
     const [project] = await db()`INSERT INTO projects (user_id, name, mode, files, original, notes)
       VALUES (${u.id}, ${name}, ${String(body.mode || 'single')},

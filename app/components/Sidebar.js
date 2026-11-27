@@ -9,6 +9,7 @@ export const NAV = [
   { id: 'proyek', label: 'Project Saya', icon: 'folder', target: 'proyek' },
   { id: 'github', label: 'Integrasi GitHub', icon: 'github', target: 'github' },
   { id: 'aktivitas', label: 'Riwayat Aktivitas', icon: 'history', target: 'aktivitas' },
+  { id: 'upgrade', label: 'Upgrade PRO', icon: 'crown', target: 'upgrade' },
   { id: 'pengaturan', label: 'Pengaturan', icon: 'settings', target: 'pengaturan' },
   { id: 'bantuan', label: 'Bantuan & Dokumentasi', icon: 'help', target: 'panduan' },
 ];

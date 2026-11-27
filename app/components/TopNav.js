@@ -27,6 +27,7 @@ export default function TopNav({
       </button>
 
       <div className="topbar-right">
+        {user && <span className={'plan-tag ' + user.plan.toLowerCase()} title="Paket aktif">{user.plan}</span>}
         <span className={'status-pill ' + statusCls}>
           <i />
           {statusTxt}
@@ -66,6 +67,7 @@ export default function TopNav({
                     {gh.connected && <span className="muted">GitHub: @{gh.login}</span>}
                   </div>
                   <button role="menuitem" onClick={onGoSettings}>Pengaturan</button>
+                  {user.isAdmin && <a role="menuitem" href="/admin">Panel Admin</a>}
                   <button role="menuitem" onClick={() => { setProfileOpen(false); onLogout(); }}>Keluar</button>
                 </div>
               </>

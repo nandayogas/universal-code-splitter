@@ -20,6 +20,7 @@ const PATHS = {
   pulse: ['M3 12h4l3-7 4 14 3-7h4'],
   upload: ['M12 3v12', 'M7 8l5-5 5 5', 'M5 21h14'],
   check: ['M5 12l4 4 9-9'],
+  crown: ['M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z'],
 };
 
 export default function Icon({ name, size = 18 }) {
