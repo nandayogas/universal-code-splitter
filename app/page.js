@@ -16,6 +16,8 @@ import { buildZip } from '../lib/zip.js';
 import { readZip } from '../lib/unzip.js';
 import TopNav from './components/TopNav.js';
 import CodeMonaco, { monacoLangForFile, monacoLangForLabel } from './components/MonacoEditor.js';
+import StatCards from './components/StatCards.js';
+import RecentProjects from './components/RecentProjects.js';
 import Explorer from './components/Explorer.js';
 import ProjectCards from './components/ProjectCards.js';
 import GithubPush from './components/GithubPush.js';
@@ -178,6 +180,7 @@ export default function Home() {
   const [modeFilter, setModeFilter] = useState('');
   const [sortBy, setSortBy] = useState('new');
   const [activity, setActivity] = useState([]);
+  const [stats, setStats] = useState(null);
 
   const validation = useMemo(() => (result ? validateProject(result) : []), [result]);
   const preview = useMemo(() => (result ? buildPreview(result.files) : null), [result]);
@@ -207,6 +210,7 @@ export default function Home() {
           loadList();
           loadGh();
           loadActivity();
+          loadStats();
         }
       } catch {
         setOnline(false);
@@ -410,6 +414,15 @@ export default function Home() {
     if (e.dataTransfer.files?.length) setUploads([...e.dataTransfer.files]);
   }
 
+  async function loadStats() {
+    try {
+      const d = await api('/api/dashboard');
+      setStats(d);
+    } catch {
+      setStats(null);
+    }
+  }
+
   // ---- Riwayat aktivitas ----
   async function loadActivity() {
     try {
@@ -493,6 +506,7 @@ export default function Home() {
       loadList();
       loadGh();
       loadActivity();
+      loadStats();
     } catch (err) {
       setAuthErr(err.message);
     }
@@ -503,6 +517,7 @@ export default function Home() {
     setUser(null);
     setProjects([]);
     setActivity([]);
+    setStats(null);
     setGh({ configured: gh.configured, connected: false, login: null });
     say('Anda sudah keluar.');
   }
@@ -511,6 +526,7 @@ export default function Home() {
     try {
       const d = await api('/api/projects');
       setProjects(d.projects);
+      loadStats();
     } catch (err) {
       say(err.message, true);
     }
@@ -677,13 +693,31 @@ export default function Home() {
 
           <main className="wrap">
         <section className="hero" id="top">
-          <span className="eyebrow">SMART CODE ANALYSIS ENGINE</span>
-          <h1>UNIVERSAL CODE SPLITTER</h1>
-          <p>Transform complex code into organized, modular projects.</p>
-          <div className="hero-actions">
-            <button className="btn primary" onClick={() => navigate(navItem('workspace'))}>Mulai Sekarang</button>
-            <button className="btn" onClick={() => navigate(navItem('bantuan'))}>Dokumentasi</button>
+          <div className="hero-art" aria-hidden="true"><span className="glyph">{'</>'}</span></div>
+          <div className="hero-grid">
+            <div className="hero-copy">
+              <span className="eyebrow">Selamat datang di</span>
+              <h1>Universal <span>Code Splitter</span></h1>
+              <p>Transform kode kompleks menjadi modular projects dengan cepat dan mudah.</p>
+              <div className="hero-actions">
+                <button className="btn primary" onClick={() => navigate(navItem('workspace'))}>Mulai Sekarang</button>
+                <button className="btn" onClick={() => navigate(navItem('bantuan'))}>Lihat Dokumentasi</button>
+              </div>
+            </div>
+            <StatCards stats={stats} online={online} user={user} />
           </div>
+        </section>
+
+        <section className="section" id="proyek-terbaru">
+          <div className="section-head">
+            <h2>Proyek Terbaru</h2>
+            {user && <button className="btn sm ghost" onClick={() => navigate(navItem('proyek'))}>Lihat semua</button>}
+          </div>
+          {user ? (
+            <RecentProjects projects={projects} onOpen={openProject} />
+          ) : (
+            <div className="empty">Masuk untuk melihat proyek terbaru Anda.</div>
+          )}
         </section>
 
         <section className="section" id="editor" style={{ marginTop: 8 }}>
@@ -958,7 +992,7 @@ export default function Home() {
                   {gh.connected ? (
                     <GithubPush
                       getFiles={() => [...currentFiles()]}
-                      onNotice={(t) => say(t)}
+                      onNotice={(t) => { say(t); loadStats(); }}
                     />
                   ) : (
                     <div className="empty">
