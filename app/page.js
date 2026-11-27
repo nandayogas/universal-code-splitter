@@ -18,6 +18,7 @@ import TopNav from './components/TopNav.js';
 import CodeEditor from './components/CodeEditor.js';
 import Explorer from './components/Explorer.js';
 import ProjectCards from './components/ProjectCards.js';
+import GithubPush from './components/GithubPush.js';
 
 const enc = new TextEncoder();
 
@@ -790,6 +791,24 @@ export default function Home() {
                         ))}
                       </tbody>
                     </table>
+                  )}
+                </div>
+              </details>
+
+              <details className="panel full" open>
+                <summary>GitHub</summary>
+                <div className="panel-body">
+                  {gh.connected ? (
+                    <GithubPush
+                      getFiles={() => [...currentFiles()]}
+                      onNotice={(t) => say(t)}
+                    />
+                  ) : (
+                    <div className="empty">
+                      {user
+                        ? <>Hubungkan GitHub dulu dari navigasi atas, lalu unggah hasil ke repositori Anda.</>
+                        : <>Masuk dan hubungkan GitHub untuk mengunggah hasil ke repositori Anda.</>}
+                    </div>
                   )}
                 </div>
               </details>
