@@ -644,3 +644,14 @@ pre {
 .pro-card { border-color: #24402A; }
 .mem-cta { border-style: dashed; }
 @media (prefers-reduced-motion: reduce) { .meter i { transition: none; } }
+
+/* Advanced Code Splitter (PRO) */
+.adv { display: grid; gap: 14px; }
+.adv-item { display: grid; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line, #1f2a24); }
+.adv-item:last-child { border-bottom: 0; }
+.adv .input { width: 100%; box-sizing: border-box; background: var(--bg); color: inherit; border: 1px solid var(--line, #1f2a24); border-radius: 8px; padding: 8px 10px; font: inherit; }
+.adv textarea.input.mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; }
+.adv-result { padding: 8px 0; border-bottom: 1px solid var(--line, #1f2a24); }
+.adv-result ul { margin: 6px 0; padding-left: 18px; }
+.adv-stats { display: flex; flex-wrap: wrap; gap: 10px 16px; color: var(--muted); font-size: 13px; }
+.adv code { word-break: break-all; }

@@ -27,6 +27,7 @@ import Sidebar, { NAV } from './components/Sidebar.js';
 import { GithubMark } from './components/Brand.js';
 import CommandPalette from './components/CommandPalette.js';
 import MembershipPanel from './components/MembershipPanel.js';
+import AdvancedSplitterPanel from './components/AdvancedSplitterPanel.js';
 
 const enc = new TextEncoder();
 
@@ -1008,6 +1009,13 @@ export default function Home() {
             )}
             <p className="hint">Setelah analisis, panel push ke GitHub muncul di ruang hasil.</p>
           </div>
+        </section>
+
+        <section className="section" id="advanced">
+          <div className="section-head">
+            <h2>Advanced Code Splitter</h2>
+          </div>
+          <AdvancedSplitterPanel user={user} membership={membership} onLogin={() => openAuth('login')} />
         </section>
 
         <section className="section" id="upgrade">
