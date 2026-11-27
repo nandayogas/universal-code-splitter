@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import CodeMonaco, { monacoLangForFile } from './MonacoEditor.js';
 import Explorer from './Explorer.js';
 import Icon from './Icons.js';
@@ -23,17 +23,16 @@ function kb(n) {
   return n < 1024 ? n + ' B' : (n / 1024).toFixed(1) + ' KB';
 }
 
-// Ukuran per jenis file (byte UTF-8 yang sebenarnya dari isi hasil).
+// Ukuran per kelompok, dari bahasa yang terdeteksi (byte UTF-8 dari isi hasil).
 function groupSizes(files) {
-  const g = { HTML: 0, CSS: 0, JS: 0, Assets: 0 };
+  const g = { HTML: 0, CSS: 0, JS: 0, Lainnya: 0 };
   for (const [p, c] of files) {
-    const i = p.lastIndexOf('.');
-    const e = i > 0 ? p.slice(i + 1).toLowerCase() : '';
     const b = enc.encode(c).length;
-    if (e === 'html' || e === 'htm') g.HTML += b;
-    else if (e === 'css' || e === 'scss' || e === 'less') g.CSS += b;
-    else if (['js', 'mjs', 'cjs', 'jsx', 'ts', 'tsx'].includes(e)) g.JS += b;
-    else g.Assets += b;
+    const l = detectLanguage(p, c);
+    if (l === 'HTML') g.HTML += b;
+    else if (['CSS', 'SCSS', 'SASS', 'LESS'].includes(l)) g.CSS += b;
+    else if (['JavaScript', 'JSX', 'TypeScript', 'TSX'].includes(l)) g.JS += b;
+    else g.Lainnya += b;
   }
   return g;
 }
@@ -174,12 +173,12 @@ export default function Workspace(props) {
   const filtered = new Map(
     [...result.files].filter(([p]) => !q.trim() || p.toLowerCase().includes(q.trim().toLowerCase()))
   );
-  const g = groupSizes(result.files);
+  const g = useMemo(() => groupSizes(result.files), [result.files]);
   const rows = [
     { k: 'HTML', label: 'HTML', bytes: g.HTML },
     { k: 'CSS', label: 'CSS', bytes: g.CSS },
-    { k: 'JS', label: 'JS', bytes: g.JS },
-    { k: 'Assets', label: 'Assets', bytes: g.Assets },
+    { k: 'JS', label: 'JS / TS', bytes: g.JS },
+    { k: 'Lainnya', label: 'Lainnya', bytes: g.Lainnya },
   ];
 
   return (

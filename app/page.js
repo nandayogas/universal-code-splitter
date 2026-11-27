@@ -55,13 +55,20 @@ document.getElementById('inc').addEventListener('click', () => {
 </html>
 `;
 
+const EXT_OF_LABEL = {
+  JavaScript: 'js', JSX: 'jsx', TypeScript: 'ts', TSX: 'tsx', CSS: 'css', Python: 'py', JSON: 'json',
+};
+
 function pasteMap(text, lang) {
   if (!text.trim()) return new Map();
   if (text.length > MAX_BYTES) throw new Error('Input melebihi batas 2 MB.');
   let name;
   if (lang === 'html') name = 'index.html';
   else if (lang) name = 'source.' + lang;
-  else name = detectLanguage('', text) === 'HTML' ? 'index.html' : 'source.txt';
+  else {
+    const label = detectLanguage('', text);
+    name = label === 'HTML' ? 'index.html' : 'source.' + (EXT_OF_LABEL[label] || 'txt');
+  }
   return new Map([[name, text]]);
 }
 

@@ -53,3 +53,13 @@ test('zip has local header and end-of-central-directory signatures', () => {
   assert.equal(z[eocd + 2], 0x05);
   assert.equal(z[eocd + 3], 0x06);
 });
+
+test('deteksi isi untuk kode tanpa nama file', () => {
+  const tsx = 'import { Badge } from "@/components/ui/badge";\nexport default function A() {\n  type P = { x: ReactNode };\n  return (\n    <Card>\n      <CardTitle>Hai</CardTitle>\n    </Card>\n  );\n}\n';
+  assert.equal(detectLanguage('', tsx), 'TSX');
+  assert.equal(detectLanguage('', 'const a = 1;\nconsole.log(a);'), 'JavaScript');
+  assert.equal(detectLanguage('', 'def hitung(x):\n    return x * 2\n'), 'Python');
+  assert.equal(detectLanguage('', '{"nama": "ucs", "v": 2}'), 'JSON');
+  assert.equal(detectLanguage('', '.a { color: red; }\n.b { margin: 0; }'), 'CSS');
+  assert.equal(detectLanguage('', 'Halo dunia biasa'), 'Plain text');
+});
