@@ -21,8 +21,12 @@ test('fitur PRO ditolak untuk FREE dengan kode PRO_REQUIRED', () => {
   assert.equal(r.code, 'PRO_REQUIRED');
 });
 
+test('CODE DNA sudah tersedia untuk PRO', () => {
+  assert.equal(checkFeature('PRO', 'code_dna').allowed, true);
+});
+
 test('fitur PRO yang belum dibuat tetap ditolak untuk PRO dengan kode COMING_SOON', () => {
-  const r = checkFeature('PRO', 'code_dna');
+  const r = checkFeature('PRO', 'project_explorer');
   assert.equal(r.allowed, false);
   assert.equal(r.code, 'COMING_SOON');
 });

@@ -30,6 +30,7 @@ import MembershipPanel from './components/MembershipPanel.js';
 import AdvancedSplitterPanel from './components/AdvancedSplitterPanel.js';
 import WorkspaceDesignerPanel from './components/WorkspaceDesignerPanel.js';
 import AppBuilderPanel from './components/AppBuilderPanel.js';
+import CodeDnaPanel from './components/CodeDnaPanel.js';
 
 const enc = new TextEncoder();
 
@@ -1032,6 +1033,13 @@ export default function Home() {
             <h2>App Builder</h2>
           </div>
           <AppBuilderPanel user={user} membership={membership} onLogin={() => openAuth('login')} />
+        </section>
+
+        <section className="section" id="code-dna">
+          <div className="section-head">
+            <h2>CODE DNA</h2>
+          </div>
+          <CodeDnaPanel user={user} membership={membership} onLogin={() => openAuth('login')} />
         </section>
 
         <section className="section" id="upgrade">

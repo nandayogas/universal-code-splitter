@@ -696,3 +696,18 @@ pre {
 .ab-info, .ab-INFO, .ab-UNSUPPORTED { color: var(--muted); }
 .ab-error, .ab-ERROR { color: var(--err, #f7768e); }
 .ab-WARNING { color: var(--warn, #e0af68); }
+
+/* CODE DNA */
+.dna-root { display: flex; flex-direction: column; gap: 12px; }
+.dna-tabs { flex-wrap: wrap; }
+.dna-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.dna-stat { border: 1px solid var(--border); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 2px; }
+.dna-stat b { font-size: 20px; color: var(--accent, #22c55e); }
+.dna-stat small { color: var(--muted); }
+.dna-graph { overflow: auto; max-width: 100%; border: 1px solid var(--border); border-radius: 8px; margin-top: 8px; background: var(--bg); }
+.dna-edge { stroke: var(--muted, #6b7280); stroke-width: 1.2; opacity: 0.7; }
+.dna-node rect { fill: var(--card-hi, #1d2026); stroke: var(--border, #2c313a); stroke-width: 1; }
+.dna-node text { fill: var(--text, #e5e7eb); font-size: 12px; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.dna-node.dna-entry rect { stroke: var(--accent, #22c55e); stroke-width: 2; }
+.dna-node.dna-orphan rect { stroke: #f7768e; stroke-width: 2; }
+.dna-node.dna-sel rect { fill: #14321f; }

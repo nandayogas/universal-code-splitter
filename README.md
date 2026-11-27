@@ -9,7 +9,7 @@ From Code to Complete Application. Aplikasi Next.js untuk memisahkan kode, menge
 | 1 | Dashboard, akun, membership, desain utama | Selesai: Upgrade Page, Membership Dashboard, Feature Gate |
 | 2 | Advanced Code Splitter dan Project Management | Selesai: batch, aturan kustom, analisis dependency, panel UI (PRO). Project Management (ganti nama, duplikat, hapus, cari, filter, urut) sudah ada |
 | 3 | App Builder dan Workspace Designer | Selesai: App Builder untuk aplikasi web statis (Visual, Code, Hybrid, build, simpan, ZIP), drag-and-drop di desktop, dan impor ZIP ke App Builder (mode Code). Workspace Designer sudah ada |
-| 4 | CODE DNA dan Project Explorer | Belum |
+| 4 | CODE DNA dan Project Explorer | Sebagian: CODE DNA selesai. Project Explorer (graf interaktif penuh, zoom, pan, seret node) belum |
 | 5 | Web Crawler dan Developer Tools | Belum |
 | 6 | GitHub lanjutan, backend, export, testing | Sebagian (hubungkan GitHub dan push sudah ada) |
 
@@ -35,6 +35,15 @@ From Code to Complete Application. Aplikasi Next.js untuk memisahkan kode, menge
 - Drag-and-drop di desktop: seret komponen dari palet atau seret baris di struktur. Tepi atas dan bawah baris menaruh komponen sebelum atau sesudah, tengah container memasukkannya ke dalam. Aturan batas kedalaman dan jumlah komponen tetap berlaku (`moveNodeTo` dan `placeAt` di `lib/app-builder.js`).
 - Kontrol naik/turun dan duplikat tetap ada sebagai pengganti di layar sentuh (Android), karena drag-and-drop HTML5 tidak andal di sana.
 - Impor ZIP (`lib/app-builder-import.js`): berkas dibaca di browser, folder pembungkus tunggal dibuang, `node_modules`, `.git`, berkas biner, dan path tidak aman dilewati dan dilaporkan. Proyek impor ditandai `imported: true` di blueprint, hanya punya mode Code, dan tidak pernah dibuat ulang dari desain. Server menolak generate dan build dari desain untuk proyek ini.
+
+## CODE DNA (PRO)
+
+- Mesin analisis statis di `lib/code-dna.js` (fungsi murni, diuji di `test/code-dna.test.js`). Route `app/api/code-dna` memanggil `requireFeature('code_dna')` di server, lalu menganalisis proyek tersimpan milik pengguna atau daftar berkas yang dikirim.
+- Dibaca: JS, JSX, TS, TSX, MJS, CJS (impor, require, import dinamis, re-export), HTML (script, stylesheet, img, tautan lokal), CSS (`@import`, `url()`), Python (import dan from-import). Bahasa lain ditandai belum didukung dan tidak dianalisis.
+- Hasil: entry point, graf hubungan, referensi rusak, named import yang tidak diekspor, dependency sirkular, file yatim, import dan fungsi yang tidak terpakai (perkiraan), dependency yang dipakai tapi tidak dideklarasi atau sebaliknya, file kompleks, blok kode duplikat, perkiraan urutan eksekusi.
+- Impact simulator dan trace jalur dihitung dari graf yang sama. Blueprint Markdown dibuat otomatis dan hanya memuat yang dianalisis.
+- Skor kesehatan 0–100: mulai dari 100, setiap indikator dikurangi jumlah temuan dikali bobot, sampai batas maksimal per indikator. Aturan lengkap ada di `SCORE_RULES`.
+- Keterbatasan: parser berbasis pola, jadi impor dinamis dengan variabel tidak bisa diikuti dan alur runtime tidak dipastikan. Graf di UI masih statis (belum ada zoom, pan, atau seret node). Alias seperti `@/` tidak diselesaikan tanpa konfigurasi.
 
 ## Membership dan Feature Gate
 
